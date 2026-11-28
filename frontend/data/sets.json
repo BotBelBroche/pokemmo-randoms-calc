@@ -1,1 +1,70 @@
-[]
+[
+  {
+    "id": 1,
+    "name": "Special Attacker",
+    "pokemon": "charizard",
+    "item": "life-orb",
+    "ability": "blaze",
+    "level": 82,
+    "ivs": 31,
+    "evs": 85,
+    "nature": "Hardy",
+    "moves": [
+      "air-slash",
+      "dragon-pulse",
+      "fire-blast",
+      "focus-blast"
+    ]
+  },
+  {
+    "id": 2,
+    "name": "Scizor @ Choice Band",
+    "pokemon": "scizor",
+    "item": "choice-band",
+    "ability": "technician",
+    "level": 84,
+    "ivs": 31,
+    "evs": 85,
+    "nature": "Hardy",
+    "moves": [
+      "bullet-punch",
+      "pursuit",
+      "superpower",
+      "u-turn"
+    ]
+  },
+  {
+    "id": 3,
+    "name": "Gengar @ Life Orb",
+    "pokemon": "gengar",
+    "item": "life-orb",
+    "ability": "cursed-body",
+    "level": 82,
+    "ivs": 31,
+    "evs": 85,
+    "nature": "Hardy",
+    "moves": [
+      "focus-blast",
+      "shadow-ball",
+      "sludge-bomb",
+      "thunderbolt"
+    ]
+  },
+  {
+    "id": 4,
+    "name": "Dragonite @ Lum Berry",
+    "pokemon": "dragonite",
+    "item": "lum-berry",
+    "ability": "multiscale",
+    "level": 80,
+    "ivs": 31,
+    "evs": 85,
+    "nature": "Hardy",
+    "moves": [
+      "dragon-dance",
+      "extreme-speed",
+      "fire-punch",
+      "outrage"
+    ]
+  }
+]

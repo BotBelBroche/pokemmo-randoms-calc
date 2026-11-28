@@ -4,6 +4,12 @@
    The site has no server: a report opens as a pre-filled GitHub issue
    (window.GITHUB_REPO) or opens window.FEEDBACK_FALLBACK_URL
    (Discord / Google Form) with the report copied to the clipboard.
+
+   Team Preview screenshots (category "team-preview") are different: when
+   window.INBOX_RELAY_URL is set they are sent PRIVATELY to the owner's inbox
+   (Cloudflare Worker -> private GitHub repo -> automatic OCR -> admin review).
+   Nothing is published and no GitHub account is needed. If the relay is not set
+   or is down, the old GitHub-issue flow is used.
    ========================================================= */
 (function () {
     "use strict";
@@ -97,6 +103,7 @@
             placeholder: "What happened? What did you expect? Include the Pokémon / moves if it is a wrong number."
         });
 
+        select.addEventListener("change", refreshCategoryUi);
         const counter = el("div", { class: "fb-counter", id: "fb-counter", text: `0 / ${MAX_MESSAGE}` });
         const screenshots = el("input", {
             id: "fb-screenshots", type: "file", accept: "image/*", multiple: "multiple",
@@ -207,6 +214,7 @@
         document.body.classList.add("fb-no-scroll");
 
         if (preset.category) document.getElementById("fb-category").value = preset.category;
+        refreshCategoryUi();
         setStatus("", "");
         document.getElementById("fb-submit").disabled = false;
         document.getElementById("fb-message").focus();
@@ -286,6 +294,71 @@
         setTimeout(() => URL.revokeObjectURL(url), 30000);
     }
 
+    const RELAY_TYPES = ["image/png", "image/jpeg", "image/webp"];
+
+    function relayEnabled() {
+        return /^https:\/\//.test(window.INBOX_RELAY_URL || "");
+    }
+
+    async function uploadToRelay(files) {
+        let sent = 0, already = 0;
+        for (const file of files) {
+            if (!RELAY_TYPES.includes(file.type)) throw new Error(`${file.name}: please use a PNG, JPG or WebP screenshot.`);
+            const form = new FormData();
+            form.append("image", file, file.name);
+            let response;
+            try {
+                response = await fetch(window.INBOX_RELAY_URL, { method: "POST", body: form });
+            } catch (error) {
+                const err = new Error("Could not reach the upload service.");
+                err.network = true;
+                throw err;
+            }
+            let body = {};
+            try { body = await response.json(); } catch (error) { /* ignore */ }
+            if (!response.ok) {
+                const err = new Error(body.error || `Upload failed (${response.status}).`);
+                err.network = response.status >= 500;
+                throw err;
+            }
+            if (body.duplicate) already += 1; else sent += 1;
+        }
+        return { sent, already };
+    }
+
+    async function sendTeamPreviewPrivately(files) {
+        setStatus("Uploading…", "");
+        try {
+            const { sent, already } = await uploadToRelay(files);
+            const parts = [];
+            if (sent) parts.push(`${sent} screenshot${sent > 1 ? "s were" : " was"} sent`);
+            if (already) parts.push(`${already} had already been received`);
+            setStatus(`Thank you! ${parts.join(" and ")}. Only the site owner can see it, and any set is checked by hand before it is added.`, "success");
+            document.getElementById("fb-screenshots").value = "";
+            document.getElementById("fb-screenshot-list").textContent = "";
+            return true;
+        } catch (error) {
+            if (error.network && (window.FEEDBACK_GITHUB_REPO || window.GITHUB_REPO)) return false;   // old flow as a fallback
+            setStatus(error.message, "error");
+            return true;                                                                              // handled: do not fall back
+        }
+    }
+
+    function refreshCategoryUi() {
+        const category = document.getElementById("fb-category").value;
+        const privateMode = category === "team-preview" && relayEnabled();
+        const help = document.querySelector(".fb-file-help");
+        const submit = document.getElementById("fb-submit");
+        const messageLabel = document.querySelector('label[for="fb-message"]');
+        if (help) {
+            help.textContent = privateMode
+                ? "Choose the real full-size screenshot of your Team Preview (PNG, JPG or WebP, up to 5 MB each). It is sent privately; the sets are read automatically and checked by the owner before they are added."
+                : "Choose the real screenshot you took in PokéMMO (Team Preview). We will prepare it for the GitHub submission; if clipboard image upload is unavailable, the screenshot will download so you can attach it.";
+        }
+        if (submit) submit.textContent = privateMode ? "Send screenshot privately" : "Send feedback";
+        if (messageLabel) messageLabel.textContent = privateMode ? "Notes (optional)" : "Details";
+    }
+
     async function sendFeedback(payload) {
         const text = formatReportText(payload);
         const repo = window.FEEDBACK_GITHUB_REPO || window.GITHUB_REPO;
@@ -361,6 +434,25 @@
         const message = document.getElementById("fb-message").value.trim();
         const submit = document.getElementById("fb-submit");
 
+        const chosenCategory = document.getElementById("fb-category").value;
+        if (chosenCategory === "team-preview" && relayEnabled()) {
+            const files = Array.from(document.getElementById("fb-screenshots").files || []);
+            if (!files.length) {
+                setStatus("Please select the screenshot you took in the in-game Team Preview first.", "error");
+                document.getElementById("fb-screenshots").focus();
+                return;
+            }
+            if (document.getElementById("fb-website").value) { setStatus("Thank you!", "success"); return; }   // honeypot
+            submit.disabled = true;
+            const handled = await sendTeamPreviewPrivately(files);
+            submit.disabled = false;
+            if (handled) return;
+            setStatus("The private upload service is not reachable right now; using the GitHub issue instead.", "");
+        } else if (message.length < MIN_MESSAGE) {
+            setStatus(`Please write at least ${MIN_MESSAGE} characters so we can understand it.`, "error");
+            document.getElementById("fb-message").focus();
+            return;
+        }
         if (message.length < MIN_MESSAGE) {
             setStatus(`Please write at least ${MIN_MESSAGE} characters so we can understand it.`, "error");
             document.getElementById("fb-message").focus();

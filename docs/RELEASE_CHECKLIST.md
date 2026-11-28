@@ -1,4 +1,4 @@
-# Release checklist: beta 0.9.0-beta.2 (static site)
+# Release checklist: beta 0.9.0-beta.5 (static site + private screenshot inbox)
 
 ## Before publishing
 - [ ] `python -m unittest discover tests -v` passes (sets and data are valid)
@@ -21,3 +21,11 @@
 - [ ] Read the feedback issues regularly and group them by category
 - [ ] Bump `APP_META.version` in `frontend/index.html` on every release
 - [ ] Token expires? Create a new one (see the guide)
+
+## Private screenshot inbox (beta.5)
+- [ ] Private repo created from `inbox-repo/` (with the `.github/workflows/ocr.yml` file) and the variable `SITE_REPO` set
+- [ ] Relay deployed (`relay/`), `GH_TOKEN` secret set, `ALLOWED_ORIGINS` = your Pages URL
+- [ ] `window.INBOX_RELAY_URL` set in `frontend/index.html`
+- [ ] Admin token also has access to the inbox repository
+- [ ] Send a test screenshot: Actions run is green, Admin → Suggestions / Prints → Refresh shows the sets
+- [ ] Add one set, Publish, confirm it left the inbox; Delete another; send the same picture again and confirm it is refused as already received

@@ -1,3 +1,10 @@
+## 0.9.0-beta.4
+
+- Replaced generated set-card submissions with player-selected screenshots captured from the in-game Team Preview.
+- The feedback flow prepares the first selected screenshot for clipboard paste into the GitHub issue; remaining screenshots are downloaded for attachment when needed.
+- Reworked the admin set list into collapsible Pokémon folders.
+- Duplicate detection now compares Pokémon, item, ability, level and the four moves (move order does not matter), and blocks equivalent sets before saving.
+
 # Changelog
 
 ## 0.9.0-beta.2 (2026-11-28): first public test build

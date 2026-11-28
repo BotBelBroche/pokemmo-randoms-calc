@@ -66,22 +66,5 @@
       "fire-punch",
       "outrage"
     ]
-  },
-  {
-    "id": 5,
-    "name": "Leftovers",
-    "pokemon": "gyarados",
-    "item": "leftovers",
-    "ability": "intimidate",
-    "level": 100,
-    "ivs": 31,
-    "evs": 85,
-    "nature": "Hardy",
-    "moves": [
-      "waterfall",
-      "bounce",
-      "substitute",
-      "dragon-dance"
-    ]
   }
 ]

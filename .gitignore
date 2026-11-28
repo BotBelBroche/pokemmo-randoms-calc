@@ -1,0 +1,11 @@
+venv/
+.venv/
+.env
+__pycache__/
+*.pyc
+*.db
+.idea/
+.vscode/
+
+# Private owner tool: stays on your computer, never published with `git add .`
+admin/

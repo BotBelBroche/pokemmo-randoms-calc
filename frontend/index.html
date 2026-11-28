@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PokéMMO Randoms Damage Calc · Beta</title>
+    <meta name="description" content="Damage calculator for PokéMMO Randoms. Public beta: tell us what to fix.">
+    <meta name="theme-color" content="#1b1b1b">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23c62828'/%3E%3Crect x='4' y='47' width='92' height='8' fill='%23111'/%3E%3Cpath d='M4 50a46 46 0 0 0 92 0z' fill='%23eee'/%3E%3Ccircle cx='50' cy='51' r='14' fill='%23eee' stroke='%23111' stroke-width='7'/%3E%3C/svg%3E">
+    <script>
+        window.APP_META = { version: "0.9.0-beta.1", build: "2026-11-26" };
+
+        // Feedback button (the site has no server). Fill ONE of these:
+        window.GITHUB_REPO = "botbelbroche/pokemmo-randoms-calc";                // reports open as pre-filled GitHub issues
+        // window.FEEDBACK_FALLBACK_URL = "https://discord.gg/xxxx";  // or a Discord invite / Google Form
+    </script>
+
+    <link href="css/style.css?v=0.9.0-beta.1" rel="stylesheet">
+</head>
+
+<body>
+<div class="calc-wrapper">
+    <header class="calc-header">
+        <div class="title-line">
+            <h1>PokéMMO Damage Calculator</h1>
+            <span class="gen-badge">MMO / Gen 5</span>
+            <span class="beta-badge" title="Public test build">BETA</span>
+        </div>
+
+        <div class="header-clear-center">
+            <button type="button" class="mini-action-button feedback-open-button" id="open-feedback-button">💬 Send feedback</button>
+            <button
+                type="button"
+                class="mini-action-button clear-all-button"
+                onclick="clearAllCalculator()"
+            >
+                Clear All
+            </button>
+        </div>
+    </header>
+
+    <section class="results-strip" aria-label="Move damage results">
+        <fieldset class="result-box">
+            <legend>Pokémon 1's Moves</legend>
+            <div id="left-damage-info" class="damage-results compact-results"></div>
+        </fieldset>
+
+        <div id="speed-info" class="d-none"></div>
+
+        <fieldset class="result-box">
+            <legend>Pokémon 2's Moves</legend>
+            <div id="right-damage-info" class="damage-results compact-results"></div>
+        </fieldset>
+    </section>
+
+    <main class="calc-grid">
+        <!-- LEFT POKEMON -->
+        <fieldset class="poke-panel">
+            <legend>Pokémon 1</legend>
+
+            <div class="panel-actions">
+                <button
+                    type="button"
+                    class="mini-action-button"
+                    onclick="clearPokemonSide('left')"
+                >
+                    Clear
+                </button>
+            </div>
+
+            <div class="two-col compact-row">
+                <label for="left-pokemon">Pokémon</label>
+
+                <div class="set-search-wrapper">
+                    <input
+                        id="left-pokemon"
+                        class="form-control pokemon-input"
+                        placeholder="Pokemon or set"
+                        autocomplete="off"
+                        onfocus="openPokemonSetDropdown('left')"
+                        onclick="openPokemonSetDropdown('left')"
+                        oninput="handlePokemonSearchInput('left')"
+                    >
+
+                    <div id="left-set-dropdown" class="set-dropdown"></div>
+                    <div id="left-selected-set-info" class="selected-set-info"></div>
+                </div>
+            </div>
+
+            <div class="type-chips" id="left-type-chips" aria-label="Pokémon types"></div>
+
+            <div class="two-col compact-row">
+                <label for="left-item">Item</label>
+                <input
+                    id="left-item"
+                    class="form-control pokemon-input"
+                    placeholder="Item"
+                    list="item-list"
+                    oninput="updateBattleCalc()"
+                >
+            </div>
+
+            <div class="two-col compact-row">
+                <label for="left-ability">Ability</label>
+                <input
+                    id="left-ability"
+                    class="form-control pokemon-input"
+                    placeholder="Ability"
+                    list="left-ability-list"
+                    oninput="updateBattleCalc()"
+                >
+            </div>
+
+            <div class="two-col compact-row">
+                <label for="left-level">Level</label>
+                <input
+                    type="number"
+                    id="left-level"
+                    class="form-control pokemon-input"
+                    value="100"
+                    min="1"
+                    max="100"
+                    oninput="updateBattleCalc()"
+                >
+            </div>
+
+            <div class="two-col compact-row">
+                <label for="left-current-hp">Current HP</label>
+
+                <div class="inline-percent-input">
+                    <input
+                        type="number"
+                        id="left-current-hp"
+                        class="form-control pokemon-input"
+                        value="100"
+
+                        min="0"
+
+                        max="100"
+
+                        step="0.1"
+
+                        inputmode="decimal"
+                        oninput="updateBattleCalc()"
+                    >
+                    <span>%</span>
+                </div>
+            </div>
+
+            <div class="compact-row two-col">
+                <label for="left-status">Status</label>
+
+                <select
+                    id="left-status"
+                    class="form-select"
+                    onchange="updateToxicCounterVisibility(); updateBattleCalc()"
+                >
+                    <option value="healthy">Healthy</option>
+                    <option value="paralyzed">Paralyzed</option>
+                    <option value="burned">Burned</option>
+                    <option value="poisoned">Poisoned</option>
+                    <option value="badly-poisoned">Badly Poisoned</option>
+                    <option value="asleep">Asleep</option>
+                    <option value="frozen">Frozen</option>
+                </select>
+            </div>
+
+            <div class="compact-row two-col toxic-counter-row" id="left-toxic-counter-row">
+                <label for="left-toxic-counter">Toxic Counter</label>
+
+                <select
+                    id="left-toxic-counter"
+                    class="form-select"
+                    onchange="updateBattleCalc()"
+                >
+                    <option value="1">1/16</option>
+                    <option value="2">2/16</option>
+                    <option value="3">3/16</option>
+                    <option value="4">4/16</option>
+                    <option value="5">5/16</option>
+                    <option value="6">6/16</option>
+                    <option value="7">7/16</option>
+                    <option value="8">8/16</option>
+                    <option value="9">9/16</option>
+                    <option value="10">10/16</option>
+                    <option value="11">11/16</option>
+                    <option value="12">12/16</option>
+                    <option value="13">13/16</option>
+                    <option value="14">14/16</option>
+                    <option value="15">15/16</option>
+                </select>
+            </div>
+
+            <div class="section-title">Stats / Boosts</div>
+
+            <div class="stats-boosts-layout">
+                <table class="stats-table">
+                    <tbody id="left-stats-table"></tbody>
+                </table>
+
+                <div class="boost-mini-grid">
+                    <label for="left-atk-boost">Atk</label>
+                    <select id="left-atk-boost" class="form-select" onchange="updateBattleCalc()"></select>
+
+                    <label for="left-def-boost">Def</label>
+                    <select id="left-def-boost" class="form-select" onchange="updateBattleCalc()"></select>
+
+                    <label for="left-spa-boost">SpA</label>
+                    <select id="left-spa-boost" class="form-select" onchange="updateBattleCalc()"></select>
+
+                    <label for="left-spd-boost">SpD</label>
+                    <select id="left-spd-boost" class="form-select" onchange="updateBattleCalc()"></select>
+
+                    <label for="left-spe-boost">Spe</label>
+                    <select id="left-spe-boost" class="form-select" onchange="updateBattleCalc()"></select>
+                </div>
+            </div>
+
+            <div class="section-title">Moves</div>
+
+            <div class="move-input-grid">
+                <input id="left-move1" class="form-control pokemon-input" placeholder="Move 1" list="left-move-list" oninput="updateBattleCalc()">
+                <input id="left-move2" class="form-control pokemon-input" placeholder="Move 2" list="left-move-list" oninput="updateBattleCalc()">
+                <input id="left-move3" class="form-control pokemon-input" placeholder="Move 3" list="left-move-list" oninput="updateBattleCalc()">
+                <input id="left-move4" class="form-control pokemon-input" placeholder="Move 4" list="left-move-list" oninput="updateBattleCalc()">
+            </div>
+        </fieldset>
+
+        <!-- FIELD -->
+        <fieldset class="field-panel">
+            <legend>Field</legend>
+
+            <div class="field-clear-center">
+                <button
+                    type="button"
+                    class="mini-action-button"
+                    onclick="swapCalculatorSides()"
+                >
+                    Swap Sides
+                </button>
+
+                <button
+                    type="button"
+                    class="mini-action-button"
+                    onclick="clearBattleField()"
+                >
+                    Clear Field
+                </button>
+            </div>
+
+            <div class="section-title">Global</div>
+
+            <div class="two-col compact-row">
+                <label for="weather">Weather</label>
+
+                <select id="weather" class="form-select" onchange="updateBattleCalc()">
+                    <option value="none">None</option>
+                    <option value="rain">Rain</option>
+                    <option value="sun">Sun</option>
+                    <option value="sandstorm">Sandstorm</option>
+                    <option value="hail">Hail</option>
+                </select>
+            </div>
+
+            <div class="field-checks">
+                <label class="check-line">
+                    <input
+                        class="form-check-input"
+                        type="checkbox"
+                        id="trick-room"
+                        onchange="updateBattleCalc()"
+                    >
+                    Trick Room
+                </label>
+
+                <label class="check-line">
+                    <input
+                        class="form-check-input"
+                        type="checkbox"
+                        id="critical-hit"
+                        onchange="updateBattleCalc()"
+                    >
+                    Critical Hit
+                </label>
+            </div>
+
+            <div class="side-field-grid">
+                <fieldset class="mini-fieldset">
+                    <legend>Pokémon 1 side</legend>
+
+                    <label class="check-line"><input class="form-check-input" type="checkbox" id="left-tailwind" onchange="updateBattleCalc()"> Tailwind</label>
+                    <label class="check-line"><input class="form-check-input" type="checkbox" id="left-reflect" onchange="updateBattleCalc()"> Reflect</label>
+                    <label class="check-line"><input class="form-check-input" type="checkbox" id="left-light-screen" onchange="updateBattleCalc()"> Light Screen</label>
+                    <label class="check-line"><input class="form-check-input" type="checkbox" id="left-aurora-veil" onchange="updateBattleCalc()"> Aurora Veil</label>
+                    <label class="check-line"><input class="form-check-input" type="checkbox" id="left-stealth-rock" onchange="updateBattleCalc()"> Stealth Rock</label>
+
+                    <div class="two-col compact-row">
+                        <label for="left-spikes-layer">Spikes</label>
+
+                        <select id="left-spikes-layer" class="form-select" onchange="updateBattleCalc()">
+                            <option value="0">0</option>
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                            <option value="3">3</option>
+                        </select>
+                    </div>
+
+                    <div class="two-col compact-row">
+                        <label for="left-toxic-spikes-layer">Toxic Spikes</label>
+
+                        <select id="left-toxic-spikes-layer" class="form-select" onchange="updateBattleCalc()">
+                            <option value="0">0</option>
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                        </select>
+                    </div>
+                </fieldset>
+
+                <fieldset class="mini-fieldset">
+                    <legend>Pokémon 2 side</legend>
+
+                    <label class="check-line"><input class="form-check-input" type="checkbox" id="right-tailwind" onchange="updateBattleCalc()"> Tailwind</label>
+                    <label class="check-line"><input class="form-check-input" type="checkbox" id="right-reflect" onchange="updateBattleCalc()"> Reflect</label>
+                    <label class="check-line"><input class="form-check-input" type="checkbox" id="right-light-screen" onchange="updateBattleCalc()"> Light Screen</label>
+                    <label class="check-line"><input class="form-check-input" type="checkbox" id="right-aurora-veil" onchange="updateBattleCalc()"> Aurora Veil</label>
+                    <label class="check-line"><input class="form-check-input" type="checkbox" id="right-stealth-rock" onchange="updateBattleCalc()"> Stealth Rock</label>
+
+                    <div class="two-col compact-row">
+                        <label for="right-spikes-layer">Spikes</label>
+
+                        <select id="right-spikes-layer" class="form-select" onchange="updateBattleCalc()">
+                            <option value="0">0</option>
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                            <option value="3">3</option>
+                        </select>
+                    </div>
+
+                    <div class="two-col compact-row">
+                        <label for="right-toxic-spikes-layer">Toxic Spikes</label>
+
+                        <select id="right-toxic-spikes-layer" class="form-select" onchange="updateBattleCalc()">
+                            <option value="0">0</option>
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                        </select>
+                    </div>
+                </fieldset>
+            </div>
+        </fieldset>
+
+        <!-- RIGHT POKEMON -->
+        <fieldset class="poke-panel">
+            <legend>Pokémon 2</legend>
+
+            <div class="panel-actions">
+                <button
+                    type="button"
+                    class="mini-action-button"
+                    onclick="clearPokemonSide('right')"
+                >
+                    Clear
+                </button>
+            </div>
+
+            <div class="two-col compact-row">
+                <label for="right-pokemon">Pokémon</label>
+
+                <div class="set-search-wrapper">
+                    <input
+                        id="right-pokemon"
+                        class="form-control pokemon-input"
+                        placeholder="Pokemon or set"
+                        autocomplete="off"
+                        onfocus="openPokemonSetDropdown('right')"
+                        onclick="openPokemonSetDropdown('right')"
+                        oninput="handlePokemonSearchInput('right')"
+                    >
+
+                    <div id="right-set-dropdown" class="set-dropdown"></div>
+                    <div id="right-selected-set-info" class="selected-set-info"></div>
+                </div>
+            </div>
+
+            <div class="type-chips" id="right-type-chips" aria-label="Pokémon types"></div>
+
+            <div class="two-col compact-row">
+                <label for="right-item">Item</label>
+                <input
+                    id="right-item"
+                    class="form-control pokemon-input"
+                    placeholder="Item"
+                    list="item-list"
+                    oninput="updateBattleCalc()"
+                >
+            </div>
+
+            <div class="two-col compact-row">
+                <label for="right-ability">Ability</label>
+                <input
+                    id="right-ability"
+                    class="form-control pokemon-input"
+                    placeholder="Ability"
+                    list="right-ability-list"
+                    oninput="updateBattleCalc()"
+                >
+            </div>
+
+            <div class="two-col compact-row">
+                <label for="right-level">Level</label>
+                <input
+                    type="number"
+                    id="right-level"
+                    class="form-control pokemon-input"
+                    value="100"
+                    min="1"
+                    max="100"
+                    oninput="updateBattleCalc()"
+                >
+            </div>
+
+            <div class="two-col compact-row">
+                <label for="right-current-hp">Current HP</label>
+
+                <div class="inline-percent-input">
+                    <input
+                        type="number"
+                        id="right-current-hp"
+                        class="form-control pokemon-input"
+                        value="100"
+
+                        min="0"
+
+                        max="100"
+
+                        step="0.1"
+
+                        inputmode="decimal"
+                        oninput="updateBattleCalc()"
+                    >
+                    <span>%</span>
+                </div>
+            </div>
+
+            <div class="compact-row two-col">
+                <label for="right-status">Status</label>
+
+                <select
+                    id="right-status"
+                    class="form-select"
+                    onchange="updateToxicCounterVisibility(); updateBattleCalc()"
+                >
+                    <option value="healthy">Healthy</option>
+                    <option value="paralyzed">Paralyzed</option>
+                    <option value="burned">Burned</option>
+                    <option value="poisoned">Poisoned</option>
+                    <option value="badly-poisoned">Badly Poisoned</option>
+                    <option value="asleep">Asleep</option>
+                    <option value="frozen">Frozen</option>
+                </select>
+            </div>
+
+            <div class="compact-row two-col toxic-counter-row" id="right-toxic-counter-row">
+                <label for="right-toxic-counter">Toxic Counter</label>
+
+                <select
+                    id="right-toxic-counter"
+                    class="form-select"
+                    onchange="updateBattleCalc()"
+                >
+                    <option value="1">1/16</option>
+                    <option value="2">2/16</option>
+                    <option value="3">3/16</option>
+                    <option value="4">4/16</option>
+                    <option value="5">5/16</option>
+                    <option value="6">6/16</option>
+                    <option value="7">7/16</option>
+                    <option value="8">8/16</option>
+                    <option value="9">9/16</option>
+                    <option value="10">10/16</option>
+                    <option value="11">11/16</option>
+                    <option value="12">12/16</option>
+                    <option value="13">13/16</option>
+                    <option value="14">14/16</option>
+                    <option value="15">15/16</option>
+                </select>
+            </div>
+
+            <div class="section-title">Stats / Boosts</div>
+
+            <div class="stats-boosts-layout">
+                <table class="stats-table">
+                    <tbody id="right-stats-table"></tbody>
+                </table>
+
+                <div class="boost-mini-grid">
+                    <label for="right-atk-boost">Atk</label>
+                    <select id="right-atk-boost" class="form-select" onchange="updateBattleCalc()"></select>
+
+                    <label for="right-def-boost">Def</label>
+                    <select id="right-def-boost" class="form-select" onchange="updateBattleCalc()"></select>
+
+                    <label for="right-spa-boost">SpA</label>
+                    <select id="right-spa-boost" class="form-select" onchange="updateBattleCalc()"></select>
+
+                    <label for="right-spd-boost">SpD</label>
+                    <select id="right-spd-boost" class="form-select" onchange="updateBattleCalc()"></select>
+
+                    <label for="right-spe-boost">Spe</label>
+                    <select id="right-spe-boost" class="form-select" onchange="updateBattleCalc()"></select>
+                </div>
+            </div>
+
+            <div class="section-title">Moves</div>
+
+            <div class="move-input-grid">
+                <input id="right-move1" class="form-control pokemon-input" placeholder="Move 1" list="right-move-list" oninput="updateBattleCalc()">
+                <input id="right-move2" class="form-control pokemon-input" placeholder="Move 2" list="right-move-list" oninput="updateBattleCalc()">
+                <input id="right-move3" class="form-control pokemon-input" placeholder="Move 3" list="right-move-list" oninput="updateBattleCalc()">
+                <input id="right-move4" class="form-control pokemon-input" placeholder="Move 4" list="right-move-list" oninput="updateBattleCalc()">
+            </div>
+        </fieldset>
+    </main>
+
+    <datalist id="pokemon-list"></datalist>
+    <datalist id="item-list"></datalist>
+    <datalist id="left-ability-list"></datalist>
+    <datalist id="right-ability-list"></datalist>
+    <datalist id="left-move-list"></datalist>
+    <datalist id="right-move-list"></datalist>
+</div>
+
+<footer class="calc-footer">
+    <span>Public beta <span id="app-version"></span> · numbers may be wrong, please report it.</span>
+    <button type="button" class="link-button" id="open-feedback-footer">Report a problem or suggest something</button>
+</footer>
+
+<script src="js/typeChart.js?v=0.9.0-beta.1"></script>
+<script src="js/app.js?v=0.9.0-beta.1"></script>
+<script src="js/feedback.js?v=0.9.0-beta.1"></script>
+<!--
+=========================================================
+OPTIONAL FEATURE - DAMAGE BREAKDOWN - CURRENTLY DISABLED
+=========================================================
+
+No permanent HTML structure is required for Damage Breakdown.
+The feature is generated dynamically by app.js inside each damage card.
+
+If activated later, remember to bump versions, for example:
+<link href="css/style.css?v=0.9.0-beta.1" rel="stylesheet">
+<script src="js/app.js?v=0.9.0-beta.1"></script>
+-->
+</body>
+</html>

@@ -26,10 +26,6 @@ Press **💬 Send feedback** (top bar or footer). Please include:
 - Saved sets are chosen by the owner only. If one is wrong or missing, use the feedback button.
 - Your calculation is saved only in your own browser.
 
-## Sending a Team Preview screenshot
-
-Press **📷 Send Team Preview**, choose the real full-size screenshot you took at the start of a Randoms match (PNG, JPG or WebP, up to 5 MB) and send it. Small or very compressed pictures may be read badly. It is sent privately: only the site owner can see it, the sets are read automatically and checked by hand before anything appears in the calculator. Please do not send pictures that show anything other than the game.
-
 ## Privacy
 
 Feedback is sent as a GitHub issue or to the owner's Discord/form, with the text you write, the app version, browser info and (if you leave the box ticked) your current calculation. No ads, no trackers, no third-party scripts.

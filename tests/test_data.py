@@ -23,7 +23,6 @@ class SetsFile(unittest.TestCase):
         cls.sets = load("sets.json")
         cls.pokemon = {norm(p["name"]): p for p in load("pokemon.json")}
         cls.items = {norm(i if isinstance(i, str) else i.get("name", "")) for i in load("items.json")}
-        cls.moves = {norm(m["name"]) for m in load("moves.json")}
 
     def test_is_a_list_with_unique_ids(self):
         self.assertIsInstance(self.sets, list)
@@ -40,16 +39,15 @@ class SetsFile(unittest.TestCase):
             moves = [norm(m) for m in s.get("moves", [])]
             self.assertEqual(len(moves), 4, f"{label}: needs 4 moves")
             self.assertEqual(len(set(moves)), 4, f"{label}: repeated move")
-            # A move only has to exist in the data. Learnsets (PokéAPI) are not reliable for PokéMMO and
-            # in-game screenshots are the source of truth, so "not learnable" is not an error.
+            valid = {norm(m) for m in mon["moves"]}
             for move in moves:
-                self.assertIn(move, self.moves, f"{label}: unknown move {move}")
+                self.assertIn(move, valid, f"{label}: {move} not learnable")
             self.assertTrue(1 <= int(s.get("level", 100)) <= 100, f"{label}: level")
 
     def test_no_duplicate_sets(self):
         seen = set()
         for s in self.sets:
-            key = (norm(s["pokemon"]), norm(s["item"]), norm(s["ability"]), int(s.get("level", 100)), tuple(sorted(norm(m) for m in s["moves"])))
+            key = (norm(s["pokemon"]), norm(s["item"]), norm(s["ability"]), tuple(sorted(norm(m) for m in s["moves"])))
             self.assertNotIn(key, seen, f"duplicate set #{s['id']}")
             seen.add(key)
 

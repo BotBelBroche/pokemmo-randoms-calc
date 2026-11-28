@@ -1,13 +1,3 @@
-## 0.9.0-beta.5
-
-- **Admin → new tab "Suggestions / Prints".** Player screenshots arrive here already read: every Pokémon of the picture is a set waiting for review, shown next to the screenshot, with **Add**, **Delete** and inline editing for anything the OCR got wrong.
-- **Private upload.** "📷 Send Team Preview" now sends the image straight to a private GitHub repository through a small Cloudflare Worker (`relay/`). No public GitHub issue and no GitHub account needed. If the relay is not configured or is down, the old GitHub-issue flow is used.
-- **Automatic OCR, always on.** A GitHub Action in the private repository (`inbox-repo/`) reads each new screenshot on GitHub's servers: it works with your computer off.
-- **OCR for both screenshot layouts** (`tools/ocr_team_preview.py`): the 2D row with "Ability:" labels and the 3D 3×2 grid. Five kinds of data per Pokémon: Pokémon, level, ability, item and 4 moves. Names are matched against the game data, so small OCR mistakes are corrected (e.g. a badly read name is recovered from its ability and moves).
-- **Duplicate protection at four levels:** (1) the relay never stores the same picture twice, not even after it was reviewed (`.done` marker); (2) the OCR flags sets already on the calculator, repeated in the same picture or waiting in another picture; (3) Add is blocked in the Admin when the set already exists (also while editing); (4) the existing check on the Sets tab.
-- **Rule change:** a move that exists in the data but is not in the Pokémon's learnset data is now a *note*, not an error (the in-game screenshot shows e.g. Raichu with Wish and Tauros with Quick Attack). Unknown moves are still rejected. `tests/test_data.py` follows the same rule and now includes the level in the duplicate check.
-- New tests: `tests/test_ocr.py` (the two real screenshots in `tests/fixtures/`).
-
 ## 0.9.0-beta.4
 
 - Replaced generated set-card submissions with player-selected screenshots captured from the in-game Team Preview.

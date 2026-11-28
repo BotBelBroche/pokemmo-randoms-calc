@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <!-- The page can only talk to GitHub's API. Nothing else can leave it. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.github.com; img-src data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.github.com; img-src data:">
 <title>Sets Admin · PokéMMO Randoms Calc</title>
 <style>
 :root{--bg:#161616;--panel:#232323;--panel2:#1c1c1c;--border:#3a3a3a;--text:#e8e8e8;--muted:#9a9a9a;--accent:#7aa2ff;--ok:#7ddc7d;--warn:#ffb74d;--bad:#ff6b6b;--input:#111}
@@ -65,28 +65,6 @@ code{background:#111;padding:1px 5px;border-radius:3px}
 .folder-count{margin-left:auto;color:var(--muted);font-size:12px;font-weight:500}
 .folder-set-row td:first-child{padding-left:34px}
 .folder-set-row[hidden]{display:none}
-.tabs{display:flex;gap:6px;border-bottom:1px solid var(--border);margin-bottom:2px}
-.tab{border-radius:6px 6px 0 0;border-bottom:0;padding:9px 16px;font-weight:600;background:var(--panel2)}
-.tab.on{background:var(--panel);border-color:#4a6fb5;color:#fff}
-.pill{display:inline-block;min-width:20px;text-align:center;padding:0 6px;margin-left:6px;border-radius:10px;background:#1d4a2a;color:var(--ok);font-size:12px;font-weight:800}
-.sub{border:1px solid var(--border);border-radius:6px;margin-bottom:16px;background:var(--panel2)}
-.subhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--border)}
-.subbody{display:grid;grid-template-columns:minmax(220px,340px) 1fr;gap:12px;padding:12px}
-@media(max-width:900px){.subbody{grid-template-columns:1fr}}
-.shot{width:100%;border:1px solid var(--border);border-radius:4px;background:#000;cursor:zoom-in;display:block}
-.shot.big{position:fixed;inset:2vh 2vw;width:96vw;height:96vh;object-fit:contain;z-index:20;cursor:zoom-out}
-.pset{border:1px solid var(--border);border-radius:6px;padding:10px;margin-bottom:10px;background:var(--panel)}
-.pset.dup{border-color:#a84a4a}
-.pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.pgrid label{margin:0 0 2px;font-size:11px;color:var(--muted);font-weight:600}
-.pgrid .span2{grid-column:auto}
-@media(max-width:1100px){.pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.chip{display:inline-block;font-size:11px;font-weight:800;padding:1px 7px;border-radius:8px;margin-right:6px}
-.chip.ok{background:#1d4a2a;color:var(--ok)}.chip.warn{background:#33290f;color:var(--warn)}.chip.bad{background:#3a1f1f;color:var(--bad)}
-.pinfo{margin-top:8px;font-size:12px}
-.pinfo div{margin:2px 0}
-.pinfo .w{color:var(--warn)}.pinfo .e{color:var(--bad)}.pinfo .n{color:var(--muted)}
-.pactions{display:flex;gap:8px;margin-top:8px;align-items:center}
 </style>
 </head>
 <body>
@@ -104,9 +82,6 @@ code{background:#111;padding:1px 5px;border-radius:3px}
       <div><label for="cfg-repo">Repository (owner/name)</label><input id="cfg-repo" placeholder="your-user/pokemmo-randoms-calc" autocomplete="off"></div>
       <div><label for="cfg-branch">Branch</label><input id="cfg-branch" value="main" autocomplete="off"></div>
     </div>
-    <label for="cfg-inbox">Inbox repository (private, for player screenshots) <span class="small">optional</span></label>
-    <input id="cfg-inbox" placeholder="your-user/pokemmo-randoms-inbox" autocomplete="off">
-    <p class="help">The same token must also have Contents: Read and write on this repository.</p>
     <label for="cfg-token">GitHub token (only you have it)</label>
     <input id="cfg-token" type="password" placeholder="github_pat_…" autocomplete="off">
     <label style="font-weight:400;display:flex;gap:8px;align-items:center;margin-top:8px"><input id="cfg-remember" type="checkbox" style="width:auto"> Remember the token on this computer (otherwise it is forgotten when you close this tab)</label>
@@ -132,23 +107,7 @@ code{background:#111;padding:1px 5px;border-radius:3px}
     </div>
     <div class="msg" id="global-msg"></div>
 
-    <nav class="tabs" role="tablist">
-      <button class="tab on" id="tab-btn-sets" role="tab">Sets</button>
-      <button class="tab" id="tab-btn-inbox" role="tab">Suggestions / Prints <span class="pill hidden" id="inbox-badge">0</span></button>
-    </nav>
-
-    <section class="card hidden" id="tab-inbox">
-      <div class="listhead">
-        <h2 style="margin:0">Sets waiting for review <span class="small" id="inbox-count"></span></h2>
-        <span class="spacer"></span>
-        <button id="btn-inbox-refresh" title="Load new screenshots and their automatic readings from the private repository">Refresh</button>
-      </div>
-      <p class="help" style="margin:0 0 12px">Each player screenshot is read automatically (OCR) on GitHub. Compare every set with the picture, fix anything the reading got wrong, then press <b>Add</b> (it joins your set list; <b>Publish</b> sends it live) or <b>Delete</b> (it is discarded).</p>
-      <div class="msg" id="inbox-msg"></div>
-      <div id="inbox-list"></div>
-    </section>
-
-    <div class="layout" id="tab-sets">
+    <div class="layout">
       <section class="card">
         <h2 id="form-title">Add a set</h2>
         <label for="f-pokemon">Pokémon</label>
@@ -168,7 +127,7 @@ code{background:#111;padding:1px 5px;border-radius:3px}
           <input id="f-m3" list="dl-moves" placeholder="Move 3" autocomplete="off">
           <input id="f-m4" list="dl-moves" placeholder="Move 4" autocomplete="off">
         </div>
-        <p class="help">Only Pokémon, abilities, items and moves that exist in the calculator data are accepted (a move outside the Pokémon's learnset data is allowed with a note, because the game is the source of truth). Randoms use a fixed spread (IV 31 / EV 85 / neutral), so nothing else to fill.</p>
+        <p class="help">Only Pokémon, abilities, items and moves that exist in the calculator data are accepted. Randoms use a fixed spread (IV 31 / EV 85 / neutral), so nothing else to fill.</p>
         <div class="actions">
           <button id="btn-save" class="primary">Add set</button>
           <button id="btn-cancel-edit" class="hidden">Cancel edit</button>
@@ -200,7 +159,6 @@ code{background:#111;padding:1px 5px;border-radius:3px}
 <datalist id="dl-pokemon"></datalist>
 <datalist id="dl-items"></datalist>
 <datalist id="dl-moves"></datalist>
-<datalist id="dl-allmoves"></datalist>
 
 <script>
 "use strict";
@@ -234,16 +192,14 @@ const S = {
   original: new Map(), // id -> JSON string of the published version
   editingId: null,
   openFolders: new Set(),
-  busy: false,
-  inbox: { subs: [], error: "", branch: "main", loaded: false },
-  accepted: new Set()   // uids of pending sets already moved into the set list (not yet published)
+  busy: false
 };
 
 /* ============ GitHub API ============ */
-async function gh(path, { method = "GET", body, raw = false, blob = false, repo } = {}) {
-  const url = `https://api.github.com/repos/${repo || S.cfg.repo}${path ? "/" + path : ""}`;
+async function gh(path, { method = "GET", body, raw = false } = {}) {
+  const url = `https://api.github.com/repos/${S.cfg.repo}${path ? "/" + path : ""}`;
   const headers = {
-    "Accept": (raw || blob) ? "application/vnd.github.raw+json" : "application/vnd.github+json",
+    "Accept": raw ? "application/vnd.github.raw+json" : "application/vnd.github+json",
     "Authorization": `Bearer ${S.token}`,
     "X-GitHub-Api-Version": "2022-11-28"
   };
@@ -256,7 +212,6 @@ async function gh(path, { method = "GET", body, raw = false, blob = false, repo 
     err.status = res.status;
     throw err;
   }
-  if (blob) return res.blob();
   return res.json();
 }
 
@@ -284,8 +239,6 @@ async function loadGameData() {
 
   const dlP = $("dl-pokemon"); dlP.textContent = "";
   S.pokemon.forEach((p) => { const o = document.createElement("option"); o.value = fmt(p.name); dlP.appendChild(o); });
-  const dlM = $("dl-allmoves"); dlM.textContent = "";
-  [...S.moves].sort().forEach((m) => { const o = document.createElement("option"); o.value = fmt(m); dlM.appendChild(o); });
   const dlI = $("dl-items"); dlI.textContent = "";
   [...S.items].sort().forEach((i) => { const o = document.createElement("option"); o.value = fmt(i); dlI.appendChild(o); });
 }
@@ -312,20 +265,17 @@ async function connect() {
   const repo = $("cfg-repo").value.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
   const branch = $("cfg-branch").value.trim() || "main";
   const token = $("cfg-token").value.trim();
-  const inbox = $("cfg-inbox").value.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
-  if (inbox && !/^[\w.-]+\/[\w.-]+$/.test(inbox)) return setMsg("connect-msg", "Inbox repository must look like owner/name (or leave it empty).", "err");
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return setMsg("connect-msg", "Repository must look like owner/name.", "err");
   if (!token) return setMsg("connect-msg", "Paste your GitHub token.", "err");
 
   S.busy = true; $("btn-connect").disabled = true;
-  S.cfg = { repo, branch, inbox }; S.token = token;
+  S.cfg = { repo, branch }; S.token = token;
   setMsg("connect-msg", "Connecting…", "info");
   try {
     await gh("");                       // repo reachable?
     setMsg("connect-msg", "Loading game data and sets…", "info");
     await loadGameData();
     await loadSets();
-    await loadInbox();           // never blocks connecting: errors are shown in the Suggestions tab
   } catch (err) {
     S.token = ""; S.cfg = null;
     setMsg("connect-msg", explain(err), "err");
@@ -335,9 +285,9 @@ async function connect() {
   // remember
   try {
     sessionStorage.removeItem(STORE_KEY); localStorage.removeItem(STORE_KEY);
-    const box = { repo, branch, token, inbox };
+    const box = { repo, branch, token };
     (($("cfg-remember").checked ? localStorage : sessionStorage)).setItem(STORE_KEY, JSON.stringify(box));
-    if (!$("cfg-remember").checked) localStorage.setItem(STORE_KEY + "_repo", JSON.stringify({ repo, branch, inbox }));
+    if (!$("cfg-remember").checked) localStorage.setItem(STORE_KEY + "_repo", JSON.stringify({ repo, branch }));
   } catch (e) { /* storage may be blocked: still works for this session */ }
 
   $("cfg-token").value = "";
@@ -347,13 +297,13 @@ async function connect() {
   $("conn-status").textContent = `Connected to ${repo} (${branch})`;
   setMsg("connect-msg", "");
   S.busy = false; $("btn-connect").disabled = false;
-  render(); resetForm(); renderInbox(); showTab("sets");
+  render(); resetForm();
 }
 
 function disconnect() {
   if (pendingCount() && !confirm("You have unpublished changes. Disconnect and lose them?")) return;
   try { sessionStorage.removeItem(STORE_KEY); localStorage.removeItem(STORE_KEY); } catch (e) { /* ignore */ }
-  S.token = ""; S.cfg = null; S.rows = []; S.original.clear(); S.accepted = new Set(); S.inbox = { subs: [], error: "", branch: "main", loaded: false };
+  S.token = ""; S.cfg = null; S.rows = []; S.original.clear();
   $("app").classList.add("hidden"); $("connect-card").classList.remove("hidden");
   $("btn-disconnect").classList.add("hidden"); $("conn-status").textContent = "Not connected";
 }
@@ -381,17 +331,10 @@ function validate(f) {
   if (!Number.isInteger(f.level) || f.level < 1 || f.level > 100) return "Level must be between 1 and 100.";
   if (f.moves.some((m) => !m)) return "Fill all 4 moves.";
   if (new Set(f.moves).size !== 4) return "The 4 moves must be different.";
-  const unknown = f.moves.find((m) => !S.moves.has(m));
-  if (unknown) return `${fmt(unknown)} is not a move in the calculator data.`;
+  const valid = new Set(mon.moves.map(norm));
+  const bad = f.moves.find((m) => !valid.has(m));
+  if (bad) return `${fmt(bad)} is not a move ${fmt(mon.name)} can learn in the calculator data.`;
   return null;
-}
-
-// Not blocking: the game shows moves that the (PokéAPI) learnsets do not list, so the picture wins.
-function learnsetNotes(f) {
-  const mon = S.pokemonByName.get(f.pokemon);
-  if (!mon) return [];
-  const learn = new Set(mon.moves.map(norm));
-  return f.moves.filter((m) => m && !learn.has(m)).map((m) => `${fmt(m)} is not in the learnset data for ${fmt(mon.name)}`);
 }
 
 const identity = (s) => [norm(s.pokemon), norm(s.item), norm(s.ability), Number(s.level) || 0, [...(s.moves || [])].map(norm).sort().join(",")].join("|");
@@ -417,8 +360,7 @@ function saveSet() {
   } else {
     const id = Math.max(0, ...S.rows.map((r) => r.id || 0)) + 1;
     S.rows.push({ id, name: f.name, pokemon: f.pokemon, item: f.item, ability: f.ability, level: f.level, ivs: 31, evs: 85, nature: "Hardy", moves: f.moves, _state: "new" });
-    const notes = learnsetNotes(f);
-    setMsg("global-msg", `Added ${fmt(f.pokemon)}. Press “Publish” to send it to the calculator.${notes.length ? " Note: " + notes.join("; ") + "." : ""}`, "info");
+    setMsg("global-msg", `Added ${fmt(f.pokemon)}. Press “Publish” to send it to the calculator.`, "info");
   }
   resetForm(); render();
 }
@@ -442,7 +384,6 @@ function deleteSet(id) {
   const r = S.rows.find((x) => x.id === id);
   if (!r) return;
   if (r._state === "new") {                       // never published: just drop it
-    if (r._from) { restorePending(r._from); renderInbox(); }   // it goes back to the Suggestions tab
     S.rows = S.rows.filter((x) => x.id !== id);
   } else {
     if (!confirm(`Delete “${fmt(r.pokemon)}${r.name ? " — " + r.name : ""}”?\n\nIt disappears from the calculator after you press Publish (you can still undo before that).`)) return;
@@ -600,7 +541,6 @@ async function publish() {
   const edited = S.rows.filter((r) => r._state === "edited").length;
   const removed = S.rows.filter((r) => r._state === "deleted").length;
   const final = S.rows.filter((r) => r._state !== "deleted").map(cleanRow).sort((a, b) => a.id - b.id);
-  const fromInbox = S.rows.filter((r) => r._from && r._state === "new").map((r) => r._from);
 
   // last safety net: everything that goes live must pass the same validation
   for (const r of final) {
@@ -618,13 +558,7 @@ async function publish() {
     S.sha = res.content.sha;
     S.rows = final.map((s) => ({ ...s, _state: "orig" }));
     S.original = new Map(S.rows.map((r) => [r.id, snapshot(r)]));
-    let extra = "";
-    if (fromInbox.length) {
-      try { await finalizeAccepted(fromInbox); }
-      catch (e) { extra = " The sets were published but the inbox could not be cleaned (" + explain(e) + "). Press Refresh in the Suggestions tab: they will show as duplicates and can be deleted."; }
-      renderInbox();
-    }
-    setMsg("global-msg", "Published! The calculator shows the changes in about 1–2 minutes (GitHub Pages rebuilds the site)." + extra, extra ? "info" : "ok");
+    setMsg("global-msg", "Published! The calculator shows the changes in about 1–2 minutes (GitHub Pages rebuilds the site).", "ok");
     render();
   } catch (err) {
     setMsg("global-msg", explain(err), "err");
@@ -635,20 +569,19 @@ async function publish() {
 
 async function reload() {
   if (pendingCount() && !confirm("Discard your unpublished changes and reload from GitHub?")) return;
-  try { setMsg("global-msg", "Reloading…", "info"); S.accepted = new Set(); await loadSets(); await loadInbox(); resetForm(); render(); renderInbox(); setMsg("global-msg", "Reloaded from GitHub.", "ok"); }
+  try { setMsg("global-msg", "Reloading…", "info"); await loadSets(); resetForm(); render(); setMsg("global-msg", "Reloaded from GitHub.", "ok"); }
   catch (err) { setMsg("global-msg", explain(err), "err"); }
 }
 
 function discard() {
   if (!confirm("Discard all unpublished changes?")) return;
-  S.rows.filter((r) => r._from && r._state === "new").forEach((r) => restorePending(r._from));
   S.rows = S.rows.filter((r) => r._state !== "new").map((r) => ({ ...r, _state: "orig" }));
   // restore edited rows from their published snapshot
   S.rows.forEach((r) => {
     const snap = S.original.get(r.id);
     if (snap && snap !== snapshot(r)) { const o = JSON.parse(snap); Object.assign(r, { name: o.n, pokemon: o.p, item: o.i, ability: o.a, level: o.l, moves: o.m }); }
   });
-  resetForm(); setMsg("global-msg", "Changes discarded.", "info"); render(); renderInbox();
+  resetForm(); setMsg("global-msg", "Changes discarded.", "info"); render();
 }
 
 function backup() {
@@ -657,239 +590,6 @@ function backup() {
   a.href = "data:application/json;charset=utf-8," + encodeURIComponent(data);
   a.download = `sets-backup-${new Date().toISOString().slice(0, 10)}.json`;
   document.body.appendChild(a); a.click(); a.remove();
-}
-
-/* ============ inbox: suggestions / prints ============ */
-const uidOf = (sub, s) => `${sub.id}#${s.idx}`;
-const inboxGh = (path, opts = {}) => gh(path, { ...opts, repo: S.cfg.inbox });
-const inboxRef = () => `?ref=${encodeURIComponent(S.inbox.branch)}`;
-
-function showTab(name) {
-  $("tab-sets").classList.toggle("hidden", name !== "sets");
-  $("tab-inbox").classList.toggle("hidden", name !== "inbox");
-  $("tab-btn-sets").classList.toggle("on", name === "sets");
-  $("tab-btn-inbox").classList.toggle("on", name === "inbox");
-}
-
-async function loadInbox() {
-  S.inbox = { subs: [], error: "", branch: "main", loaded: false };
-  if (!S.cfg.inbox) { S.inbox.error = "No inbox repository configured. Disconnect and fill “Inbox repository” to receive player screenshots."; return; }
-  try {
-    const info = await inboxGh("");
-    S.inbox.branch = info.default_branch || "main";
-    let list = [];
-    try { list = await inboxGh(`contents/pending${inboxRef()}`); } catch (e) { if (e.status !== 404) throw e; }
-    const files = (Array.isArray(list) ? list : []).filter((f) => f.type === "file" && f.name.endsWith(".json"));
-    const subs = [];
-    await Promise.all(files.map(async (f) => {
-      try {
-        const data = await inboxGh(`contents/pending/${f.name}${inboxRef()}`);
-        const record = JSON.parse(b64decode(data.content || ""));
-        const sub = { id: record.id || f.name.replace(/\.json$/, ""), file: f.name, sha: data.sha, record, imageUrl: null };
-        sub.sets = (record.sets || []).map((s) => ({
-          idx: s.idx, confidence: s.confidence, warnings: s.warnings || [], notes: s.notes || [], ocrDuplicate: s.duplicate_of || null,
-          f: { pokemon: norm(s.pokemon), level: s.level, ability: norm(s.ability), item: norm(s.item), moves: [0, 1, 2, 3].map((i) => norm((s.moves || [])[i])) },
-          state: S.accepted.has(`${sub.id}#${s.idx}`) ? "accepted" : "pending"
-        }));
-        subs.push(sub);
-      } catch (e) { S.inbox.error += `Could not read ${f.name}: ${explain(e)} `; }
-    }));
-    subs.sort((a, b) => String(b.record.received || "").localeCompare(String(a.record.received || "")));
-    S.inbox.subs = subs; S.inbox.loaded = true;
-  } catch (err) {
-    S.inbox.error = "Could not read the inbox repository: " + explain(err);
-  }
-}
-
-function pendingSetCount() { return S.inbox.subs.reduce((n, sub) => n + sub.sets.filter((s) => s.state === "pending").length, 0); }
-
-async function refreshInbox() {
-  setMsg("inbox-msg", "Loading…", "info");
-  await loadInbox(); renderInbox();
-  setMsg("inbox-msg", S.inbox.error ? "" : "Up to date.", "ok");
-}
-
-// Is this set already in the set list (or another pending one)? Same rule as the Sets tab.
-function dupInfo(f, uid) {
-  const clash = S.rows.find((r) => r._state !== "deleted" && identity(r) === identity(f));
-  if (clash) return { blocking: true, text: `Duplicate: the calculator already has this exact set${clash._state === "new" ? " (added in this session)" : ""} (same Pokémon, item, ability, level and moves).` };
-  for (const sub of S.inbox.subs) for (const s of sub.sets) {
-    if (s.state === "pending" && uidOf(sub, s) !== uid && identity(s.f) === identity(f)) return { blocking: false, text: `Identical to a set from another waiting picture (${sub.id.slice(0, 8)} #${s.idx + 1}). Adding one will block the other.` };
-  }
-  return null;
-}
-
-function buildSetRow(sub, s) {
-  const uid = uidOf(sub, s);
-  const box = document.createElement("div"); box.className = "pset";
-  box.dataset.pokemon = s.f.pokemon; box.dataset.uid = uid;
-  const mk = (tag, attrs = {}) => Object.assign(document.createElement(tag), attrs);
-  const field = (label, input, cls) => { const d = mk("div"); if (cls) d.className = cls; d.appendChild(mk("label", { textContent: label })); d.appendChild(input); return d; };
-  const inPoke = mk("input", { value: fmt(s.f.pokemon) }); inPoke.setAttribute("list", "dl-pokemon"); inPoke.autocomplete = "off";
-  const inLevel = mk("input", { type: "number", min: 1, max: 100, value: s.f.level == null ? "" : s.f.level });
-  const selAb = mk("select");
-  const inItem = mk("input", { value: fmt(s.f.item) }); inItem.setAttribute("list", "dl-items"); inItem.autocomplete = "off";
-  const inMoves = s.f.moves.map((m) => { const i = mk("input", { value: fmt(m) }); i.setAttribute("list", "dl-allmoves"); i.autocomplete = "off"; return i; });
-  const info = mk("div", { className: "pinfo" });
-  const btnAdd = mk("button", { textContent: "Add", className: "good" });
-  const btnDel = mk("button", { textContent: "Delete", className: "danger" });
-  const msg = mk("span", { className: "small" });
-
-  function fillAbilities(selected) {
-    selAb.textContent = "";
-    const mon = S.pokemonByName.get(norm(inPoke.value));
-    if (!mon) { selAb.appendChild(mk("option", { value: "", textContent: "Pick a Pokémon" })); return; }
-    mon.abilities.forEach((a) => selAb.appendChild(mk("option", { value: norm(a), textContent: fmt(a) })));
-    if (selected && mon.abilities.map(norm).includes(norm(selected))) selAb.value = norm(selected);
-  }
-  function readBack() {
-    s.f = { pokemon: norm(inPoke.value), level: parseInt(inLevel.value, 10), ability: norm(selAb.value), item: norm(inItem.value), moves: inMoves.map((i) => norm(i.value)) };
-    return { name: "", ...s.f };
-  }
-  function refresh() {
-    const f = readBack();
-    info.textContent = "";
-    const line = (cls, text) => info.appendChild(mk("div", { className: cls, textContent: text }));
-    const pct = Math.round((s.confidence || 0) * 100);
-    const chips = mk("div");
-    chips.appendChild(mk("span", { className: "chip " + (pct >= 90 ? "ok" : pct >= 75 ? "warn" : "bad"), textContent: `OCR confidence ${pct}%` }));
-    info.appendChild(chips);
-    const err = validate(f); const dup = dupInfo(f, uid);
-    if (err) line("e", "⛔ " + err);
-    if (dup) line(dup.blocking ? "e" : "w", (dup.blocking ? "⛔ " : "⚠ ") + dup.text);
-    if (s.ocrDuplicate && !dup) line("n", `The automatic check flagged it as a duplicate of ${s.ocrDuplicate}, but it no longer matches after your edits.`);
-    s.warnings.forEach((w) => line("w", "⚠ " + w));
-    learnsetNotes(f).forEach((n) => line("n", "ℹ " + n + " (allowed: the picture is the source of truth)"));
-    box.classList.toggle("dup", !!(dup && dup.blocking));
-    btnAdd.disabled = !!err || !!(dup && dup.blocking) || S.busy;
-  }
-
-  fillAbilities(s.f.ability);
-  inPoke.addEventListener("change", () => { fillAbilities(""); refresh(); });
-  [inLevel, selAb, inItem, ...inMoves].forEach((i) => i.addEventListener("input", refresh));
-  [selAb, inItem, ...inMoves].forEach((i) => i.addEventListener("change", refresh));
-
-  const grid = mk("div", { className: "pgrid" });
-  grid.append(field("Pokémon", inPoke, "span2"), field("Level", inLevel), field("Ability", selAb, "span2"), field("Item", inItem));
-  inMoves.forEach((i, n) => grid.appendChild(field(`Move ${n + 1}`, i, "span2")));
-  btnAdd.onclick = () => acceptPending(sub, s, readBack, msg);
-  btnDel.onclick = () => rejectPending(sub, s, btnDel, msg);
-  const actions = mk("div", { className: "pactions" }); actions.append(btnAdd, btnDel, msg);
-  box.append(grid, info, actions);
-  refresh();
-  return box;
-}
-
-function acceptPending(sub, s, readBack, msgEl) {
-  const f = readBack();
-  const error = validate(f);
-  if (error) { msgEl.textContent = error; return; }
-  const dup = dupInfo(f, uidOf(sub, s));
-  if (dup && dup.blocking) { msgEl.textContent = dup.text; return; }
-  const id = Math.max(0, ...S.rows.map((r) => r.id || 0)) + 1;
-  S.rows.push({ id, name: "", pokemon: f.pokemon, item: f.item, ability: f.ability, level: f.level, ivs: 31, evs: 85, nature: "Hardy", moves: f.moves, _state: "new", _from: uidOf(sub, s) });
-  S.accepted.add(uidOf(sub, s)); s.state = "accepted"; S.openFolders.add(f.pokemon);
-  const notes = learnsetNotes(f);
-  setMsg("global-msg", `Added ${fmt(f.pokemon)} from a player screenshot. Press “Publish” to send it to the calculator.${notes.length ? " Note: " + notes.join("; ") + "." : ""}`, "info");
-  render(); renderInbox();
-}
-
-async function rejectPending(sub, s, btn, msgEl) {
-  if (S.busy) return;
-  if (!confirm(`Delete this suggested ${fmt(s.f.pokemon) || "set"}? It will be discarded for good.`)) return;
-  S.busy = true; btn.disabled = true; msgEl.textContent = "Deleting…";
-  try { await removeFromSubmission(sub, [s.idx]); setMsg("inbox-msg", "Deleted.", "ok"); }
-  catch (err) { S.busy = false; setMsg("inbox-msg", explain(err) + " Press Refresh and try again.", "err"); renderInbox(); return; }
-  S.busy = false; renderInbox();
-}
-
-// Removes sets from a submission file; when none is left the file and the picture are deleted.
-async function removeFromSubmission(sub, idxs) {
-  const remaining = sub.record.sets.filter((x) => !idxs.includes(x.idx));
-  if (!remaining.length) { await deleteSubmission(sub); return; }
-  const record = { ...sub.record, sets: remaining };
-  const res = await inboxGh(`contents/pending/${sub.file}`, { method: "PUT", body: { message: `pending: reviewed ${sub.id} (${remaining.length} left)`, content: b64encode(JSON.stringify(record, null, 2) + "\n"), sha: sub.sha, branch: S.inbox.branch } });
-  sub.record = record; sub.sha = res.content.sha;
-  sub.sets = sub.sets.filter((x) => !idxs.includes(x.idx));
-}
-
-async function deleteSubmission(sub) {
-  const message = `pending: finished ${sub.id}`;
-  await inboxGh(`contents/pending/${sub.file}`, { method: "DELETE", body: { message, sha: sub.sha, branch: S.inbox.branch } });
-  const image = sub.record.image;
-  if (image) {
-    try {
-      const meta = await inboxGh(`contents/${image}${inboxRef()}`);
-      await inboxGh(`contents/${image}`, { method: "DELETE", body: { message, sha: meta.sha, branch: S.inbox.branch } });
-    } catch (e) { if (e.status !== 404) throw e; }
-    // marker: the relay refuses to receive this exact picture again
-    const marker = image.replace(/\.[a-z0-9]+$/i, ".done");
-    try { await inboxGh(`contents/${marker}`, { method: "PUT", body: { message: `inbox: ${sub.id} reviewed`, content: b64encode("reviewed\n"), branch: S.inbox.branch } }); }
-    catch (e) { if (e.status !== 422) throw e; }
-  }
-  S.inbox.subs = S.inbox.subs.filter((x) => x !== sub);
-}
-
-async function deletePicture(sub) {
-  if (S.busy) return;
-  if (!confirm("Delete this picture and ALL its waiting sets?")) return;
-  S.busy = true;
-  try { await deleteSubmission(sub); setMsg("inbox-msg", "Picture deleted.", "ok"); }
-  catch (err) { setMsg("inbox-msg", explain(err) + " Press Refresh and try again.", "err"); }
-  S.busy = false; renderInbox();
-}
-
-// After a successful Publish: accepted sets leave the inbox (the files are cleaned up).
-async function finalizeAccepted(uids) {
-  for (const sub of S.inbox.subs.slice()) {
-    const idxs = sub.sets.filter((s) => uids.includes(uidOf(sub, s))).map((s) => s.idx);
-    if (idxs.length) await removeFromSubmission(sub, idxs);
-  }
-  uids.forEach((u) => S.accepted.delete(u));
-}
-
-function restorePending(uid) {
-  S.accepted.delete(uid);
-  S.inbox.subs.forEach((sub) => sub.sets.forEach((s) => { if (uidOf(sub, s) === uid) s.state = "pending"; }));
-}
-
-function loadShot(sub, img) {
-  if (sub.imageUrl) { img.src = sub.imageUrl; return; }
-  inboxGh(`contents/${sub.record.image}${inboxRef()}`, { blob: true })
-    .then((blob) => { sub.imageUrl = URL.createObjectURL(blob); img.src = sub.imageUrl; })
-    .catch(() => { img.alt = "Could not load the picture"; });
-}
-
-function renderInbox() {
-  const list = $("inbox-list"); list.textContent = "";
-  const n = pendingSetCount();
-  $("inbox-badge").textContent = n; $("inbox-badge").classList.toggle("hidden", !n);
-  $("inbox-count").textContent = S.inbox.loaded ? `(${n} set${n === 1 ? "" : "s"} in ${S.inbox.subs.length} picture${S.inbox.subs.length === 1 ? "" : "s"})` : "";
-  if (S.inbox.error) setMsg("inbox-msg", S.inbox.error, "err");
-  if (S.inbox.loaded && !S.inbox.subs.length) { list.appendChild(Object.assign(document.createElement("p"), { className: "small", textContent: "Nothing waiting. New player screenshots appear here a minute or two after they are sent." })); return; }
-  S.inbox.subs.forEach((sub) => {
-    const card = document.createElement("div"); card.className = "sub";
-    const head = document.createElement("div"); head.className = "subhead";
-    const when = sub.record.received ? new Date(sub.record.received).toLocaleString() : "";
-    const waiting = sub.sets.filter((s) => s.state === "pending").length;
-    const done = sub.sets.length - waiting;
-    head.appendChild(Object.assign(document.createElement("b"), { textContent: `Picture ${sub.id.slice(0, 8)}` }));
-    head.appendChild(Object.assign(document.createElement("span"), { className: "small", textContent: [when, sub.record.format, sub.record.layout, `${waiting} waiting${done ? `, ${done} added (publish to finish)` : ""}`].filter(Boolean).join(" · ") }));
-    head.appendChild(Object.assign(document.createElement("span"), { className: "spacer" }));
-    const del = Object.assign(document.createElement("button"), { textContent: "Delete picture", className: "danger", title: "Discard the picture and all its waiting sets" });
-    del.onclick = () => deletePicture(sub); head.appendChild(del);
-    const body = document.createElement("div"); body.className = "subbody";
-    const left = document.createElement("div");
-    const img = document.createElement("img"); img.className = "shot"; img.alt = "Loading picture…"; img.title = "Click to enlarge";
-    img.onclick = () => img.classList.toggle("big");
-    left.appendChild(img); loadShot(sub, img);
-    const right = document.createElement("div");
-    (sub.record.warnings || []).forEach((w) => right.appendChild(Object.assign(document.createElement("p"), { className: "small", style: "color:var(--warn)", textContent: "⚠ " + w })));
-    if (sub.record.status === "failed") right.appendChild(Object.assign(document.createElement("p"), { className: "msg err", textContent: "The automatic reading failed (" + (sub.record.error || "unknown error") + "). Read the picture by eye and use the Sets tab, then delete the picture." }));
-    if (!sub.sets.length && sub.record.status !== "failed") right.appendChild(Object.assign(document.createElement("p"), { className: "small", textContent: "No sets could be read from this picture." }));
-    sub.sets.filter((s) => s.state === "pending").forEach((s) => right.appendChild(buildSetRow(sub, s)));
-    body.append(left, right); card.append(head, body); list.appendChild(card);
-  });
 }
 
 /* ============ wiring ============ */
@@ -902,9 +602,6 @@ $("btn-publish").onclick = publish;
 $("btn-discard").onclick = discard;
 $("btn-reload").onclick = reload;
 $("btn-backup").onclick = backup;
-$("tab-btn-sets").onclick = () => showTab("sets");
-$("tab-btn-inbox").onclick = () => showTab("inbox");
-$("btn-inbox-refresh").onclick = refreshInbox;
 $("search").addEventListener("input", render);
 $("f-pokemon").addEventListener("change", () => {
   fillPokemonDependent("");
@@ -916,7 +613,7 @@ window.addEventListener("beforeunload", (e) => { if (S.rows.length && pendingCou
 try {
   const saved = JSON.parse(sessionStorage.getItem(STORE_KEY) || localStorage.getItem(STORE_KEY) || "null");
   const last = JSON.parse(localStorage.getItem(STORE_KEY + "_repo") || "null") || saved;
-  if (last) { $("cfg-repo").value = last.repo || ""; $("cfg-branch").value = last.branch || "main"; $("cfg-inbox").value = last.inbox || ""; }
+  if (last) { $("cfg-repo").value = last.repo || ""; $("cfg-branch").value = last.branch || "main"; }
   if (saved && saved.token) { $("cfg-token").value = saved.token; $("cfg-remember").checked = !!localStorage.getItem(STORE_KEY); }
 } catch (e) { /* ignore */ }
 </script>

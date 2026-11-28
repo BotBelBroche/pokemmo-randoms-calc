@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<!-- The page can only talk to GitHub's API. Nothing else can leave it. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.github.com; img-src data:">
+<title>Sets Admin · PokéMMO Randoms Calc</title>
+<style>
+:root{--bg:#161616;--panel:#232323;--panel2:#1c1c1c;--border:#3a3a3a;--text:#e8e8e8;--muted:#9a9a9a;--accent:#7aa2ff;--ok:#7ddc7d;--warn:#ffb74d;--bad:#ff6b6b;--input:#111}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--border);background:var(--panel2);position:sticky;top:0;z-index:5}
+h1{font-size:18px;margin:0}
+h2{font-size:15px;margin:0 0 10px}
+.badge{font-size:11px;font-weight:800;letter-spacing:.08em;padding:2px 8px;border-radius:4px;background:#3a1f1f;border:1px solid #a84a4a;color:#ff9e9e}
+.spacer{flex:1}
+main{max-width:1200px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:14px}
+.layout{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:16px;align-items:start}
+@media(max-width:860px){.layout{grid-template-columns:1fr}}
+label{display:block;font-weight:600;margin:10px 0 3px;font-size:13px}
+input,select,button{font:inherit}
+input,select{width:100%;padding:7px 8px;background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:4px}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.moves{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{cursor:pointer;border:1px solid var(--border);background:#2d2d2d;color:var(--text);padding:7px 12px;border-radius:4px}
+button:hover:not(:disabled){background:#383838}
+button:disabled{opacity:.45;cursor:default}
+.primary{background:#1d3a6e;border-color:#4a6fb5}
+.primary:hover:not(:disabled){background:#254a8c}
+.good{background:#1d4a2a;border-color:#4a9a5f}
+.good:hover:not(:disabled){background:#256136}
+.danger{color:#ff9e9e;border-color:#7a3a3a}
+.danger:hover:not(:disabled){background:#3a1f1f}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.help{color:var(--muted);font-size:12px;margin:4px 0 0}
+.msg{min-height:20px;margin-top:8px;font-size:13px}
+.msg.err{color:var(--bad)}.msg.ok{color:var(--ok)}.msg.info{color:var(--muted)}
+.bar{display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:#33290f;border:1px solid #8a6d1d;border-radius:6px}
+.bar.on{display:flex}
+.bar strong{color:var(--warn)}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;text-align:left;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--border)}
+td{padding:8px;border-bottom:1px solid #2c2c2c;vertical-align:top}
+tr.deleted td{opacity:.5;text-decoration:line-through}
+tr.deleted td.act{text-decoration:none;opacity:1}
+.tag{display:inline-block;font-size:10px;font-weight:800;padding:1px 6px;border-radius:8px;margin-left:6px;text-decoration:none}
+.tag.new{background:#1d4a2a;color:var(--ok)}.tag.edited{background:#33290f;color:var(--warn)}.tag.deleted{background:#3a1f1f;color:var(--bad)}
+.small{color:var(--muted);font-size:12px}
+td.act{white-space:nowrap;text-align:right}
+td.act button{padding:4px 9px;font-size:12px}
+.listhead{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.listhead input{max-width:260px}
+.hidden{display:none!important}
+ol{margin:6px 0 0 18px;padding:0}
+code{background:#111;padding:1px 5px;border-radius:3px}
+.status{font-size:12px;color:var(--muted)}
+.folder-row td{background:#202735;border-bottom:1px solid #3a4659;padding:0}
+.folder-toggle{width:100%;display:flex;align-items:center;gap:10px;text-align:left;background:transparent;border:0;border-radius:0;padding:12px 10px;font-weight:700}
+.folder-toggle:hover{background:#293447}
+.folder-icon{font-size:17px}
+.folder-count{margin-left:auto;color:var(--muted);font-size:12px;font-weight:500}
+.folder-set-row td:first-child{padding-left:34px}
+.folder-set-row[hidden]{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Sets Admin</h1><span class="badge">PRIVATE</span>
+  <span class="status" id="conn-status">Not connected</span>
+  <span class="spacer"></span>
+  <button id="btn-disconnect" class="hidden">Disconnect</button>
+</header>
+
+<main>
+  <section class="card" id="connect-card">
+    <h2>1 · Connect to your repository</h2>
+    <div class="row2">
+      <div><label for="cfg-repo">Repository (owner/name)</label><input id="cfg-repo" placeholder="your-user/pokemmo-randoms-calc" autocomplete="off"></div>
+      <div><label for="cfg-branch">Branch</label><input id="cfg-branch" value="main" autocomplete="off"></div>
+    </div>
+    <label for="cfg-token">GitHub token (only you have it)</label>
+    <input id="cfg-token" type="password" placeholder="github_pat_…" autocomplete="off">
+    <label style="font-weight:400;display:flex;gap:8px;align-items:center;margin-top:8px"><input id="cfg-remember" type="checkbox" style="width:auto"> Remember the token on this computer (otherwise it is forgotten when you close this tab)</label>
+    <div class="actions"><button id="btn-connect" class="primary">Connect</button></div>
+    <div class="msg" id="connect-msg"></div>
+    <details style="margin-top:10px"><summary class="small" style="cursor:pointer">How do I create the token? (one time)</summary>
+      <ol class="small">
+        <li>GitHub → your profile picture → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>
+        <li><b>Repository access</b>: “Only select repositories” → choose <b>only</b> your calculator repository.</li>
+        <li><b>Permissions → Repository permissions → Contents: Read and write</b> (nothing else).</li>
+        <li>Pick an expiration (e.g. 90 days), generate, copy the token (<code>github_pat_…</code>) and paste it above.</li>
+      </ol>
+      <p class="small">The token is sent only to <code>api.github.com</code> (this page is blocked from contacting anything else). Never put it in the repository or share this page with it filled in.</p>
+    </details>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="bar" id="pending-bar">
+      <strong id="pending-text"></strong>
+      <span class="spacer"></span>
+      <button id="btn-discard">Discard changes</button>
+      <button id="btn-publish" class="good">Publish to the calculator</button>
+    </div>
+    <div class="msg" id="global-msg"></div>
+
+    <div class="layout">
+      <section class="card">
+        <h2 id="form-title">Add a set</h2>
+        <label for="f-pokemon">Pokémon</label>
+        <input id="f-pokemon" list="dl-pokemon" placeholder="Start typing…" autocomplete="off">
+        <div class="row2">
+          <div><label for="f-name">Set name (optional)</label><input id="f-name" maxlength="32" placeholder="e.g. Choice Band"></div>
+          <div><label for="f-level">Level</label><input id="f-level" type="number" min="1" max="100" value="100"></div>
+        </div>
+        <div class="row2">
+          <div><label for="f-item">Item</label><input id="f-item" list="dl-items" autocomplete="off"></div>
+          <div><label for="f-ability">Ability</label><select id="f-ability"><option value="">Pick a Pokémon first</option></select></div>
+        </div>
+        <label>Moves (4 different)</label>
+        <div class="moves">
+          <input id="f-m1" list="dl-moves" placeholder="Move 1" autocomplete="off">
+          <input id="f-m2" list="dl-moves" placeholder="Move 2" autocomplete="off">
+          <input id="f-m3" list="dl-moves" placeholder="Move 3" autocomplete="off">
+          <input id="f-m4" list="dl-moves" placeholder="Move 4" autocomplete="off">
+        </div>
+        <p class="help">Only Pokémon, abilities, items and moves that exist in the calculator data are accepted. Randoms use a fixed spread (IV 31 / EV 85 / neutral), so nothing else to fill.</p>
+        <div class="actions">
+          <button id="btn-save" class="primary">Add set</button>
+          <button id="btn-cancel-edit" class="hidden">Cancel edit</button>
+          <button id="btn-clear">Clear form</button>
+        </div>
+        <div class="msg" id="form-msg"></div>
+      </section>
+
+      <section class="card">
+        <div class="listhead">
+          <h2 style="margin:0">Pokémon folders <span class="small" id="count"></span></h2>
+          <span class="spacer"></span>
+          <input id="search" placeholder="Search Pokémon, set, item…" autocomplete="off">
+          <button id="btn-reload" title="Discard local changes and load the latest from GitHub">Reload</button>
+          <button id="btn-backup" title="Download a copy of the sets file">Backup</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Pokémon / set</th><th>Item · Ability</th><th>Moves</th><th>Lv</th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="small" id="empty" style="display:none">No sets yet. Add the first one on the left. Each Pokémon will get its own folder here.</p>
+      </section>
+    </div>
+  </section>
+</main>
+
+<datalist id="dl-pokemon"></datalist>
+<datalist id="dl-items"></datalist>
+<datalist id="dl-moves"></datalist>
+
+<script>
+"use strict";
+/* ============ helpers ============ */
+const $ = (id) => document.getElementById(id);
+const norm = (s) => String(s == null ? "" : s).trim().toLowerCase().replace(/\s+/g, "-");
+const fmt = (s) => String(s || "").split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+const SETS_PATH = "frontend/data/sets.json";
+const DATA_DIR = "frontend/data/";
+const STORE_KEY = "pmmo_sets_admin_v1";
+
+function setMsg(id, text, kind) { const el = $(id); el.textContent = text || ""; el.className = "msg " + (kind || ""); }
+
+function b64encode(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = ""; bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  return btoa(bin);
+}
+function b64decode(b64) {
+  const bin = atob(b64.replace(/\n/g, ""));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+/* ============ state ============ */
+const S = {
+  cfg: null, token: "",
+  pokemon: [], pokemonByName: new Map(), moves: new Set(), items: new Set(),
+  sha: null,
+  rows: [],            // working copy: {id, name, pokemon, item, ability, level, ivs, evs, nature, moves[], _state}
+  original: new Map(), // id -> JSON string of the published version
+  editingId: null,
+  openFolders: new Set(),
+  busy: false
+};
+
+/* ============ GitHub API ============ */
+async function gh(path, { method = "GET", body, raw = false } = {}) {
+  const url = `https://api.github.com/repos/${S.cfg.repo}${path ? "/" + path : ""}`;
+  const headers = {
+    "Accept": raw ? "application/vnd.github.raw+json" : "application/vnd.github+json",
+    "Authorization": `Bearer ${S.token}`,
+    "X-GitHub-Api-Version": "2022-11-28"
+  };
+  if (body) headers["Content-Type"] = "application/json";
+  const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
+  if (!res.ok) {
+    let detail = "";
+    try { detail = (await res.json()).message || ""; } catch (e) { /* ignore */ }
+    const err = new Error(detail || `GitHub answered ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  return res.json();
+}
+
+function explain(err) {
+  if (err.status === 401) return "GitHub rejected the token (wrong or expired). Create a new one.";
+  if (err.status === 403) return "GitHub refused the request: the token needs Contents → Read and write on this repository (or the rate limit was hit).";
+  if (err.status === 404) return "Repository, branch or file not found. Check owner/name, the branch, and that the token has access to this repository. The file frontend/data/sets.json must exist.";
+  if (err.status === 409 || err.status === 422) return "The sets file changed on GitHub since you loaded it. Press Reload (your local changes will be discarded) and redo them.";
+  if (err instanceof TypeError) return "Could not reach GitHub. Check your internet connection.";
+  return err.message || "Unexpected error.";
+}
+
+/* ============ load ============ */
+async function loadGameData() {
+  const ref = `?ref=${encodeURIComponent(S.cfg.branch)}`;
+  const [pokemon, moves, items] = await Promise.all([
+    gh(`contents/${DATA_DIR}pokemon.json${ref}`, { raw: true }),
+    gh(`contents/${DATA_DIR}moves.json${ref}`, { raw: true }),
+    gh(`contents/${DATA_DIR}items.json${ref}`, { raw: true })
+  ]);
+  S.pokemon = pokemon.slice().sort((a, b) => a.name.localeCompare(b.name));
+  S.pokemonByName = new Map(S.pokemon.map((p) => [norm(p.name), p]));
+  S.moves = new Set(moves.map((m) => norm(m.name)));
+  S.items = new Set(items.map((i) => norm(typeof i === "string" ? i : (i.name || i.identifier || ""))).filter(Boolean));
+
+  const dlP = $("dl-pokemon"); dlP.textContent = "";
+  S.pokemon.forEach((p) => { const o = document.createElement("option"); o.value = fmt(p.name); dlP.appendChild(o); });
+  const dlI = $("dl-items"); dlI.textContent = "";
+  [...S.items].sort().forEach((i) => { const o = document.createElement("option"); o.value = fmt(i); dlI.appendChild(o); });
+}
+
+async function loadSets() {
+  const data = await gh(`contents/${SETS_PATH}?ref=${encodeURIComponent(S.cfg.branch)}`);
+  if (!data.content && data.size > 0) throw new Error("sets.json is larger than 1 MB; split it or ask for help.");
+  const list = JSON.parse(b64decode(data.content || "") || "[]");
+  if (!Array.isArray(list)) throw new Error("sets.json is not a list.");
+  S.sha = data.sha;
+  S.rows = list.map((s) => ({ ...s, moves: (s.moves || []).slice(), _state: "orig" }));
+  S.original = new Map(S.rows.map((r) => [r.id, snapshot(r)]));
+  S.editingId = null;
+  S.openFolders = new Set();
+}
+
+function snapshot(r) {
+  return JSON.stringify({ n: r.name, p: r.pokemon, i: r.item, a: r.ability, l: r.level, m: r.moves });
+}
+
+/* ============ connect ============ */
+async function connect() {
+  if (S.busy) return;
+  const repo = $("cfg-repo").value.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
+  const branch = $("cfg-branch").value.trim() || "main";
+  const token = $("cfg-token").value.trim();
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return setMsg("connect-msg", "Repository must look like owner/name.", "err");
+  if (!token) return setMsg("connect-msg", "Paste your GitHub token.", "err");
+
+  S.busy = true; $("btn-connect").disabled = true;
+  S.cfg = { repo, branch }; S.token = token;
+  setMsg("connect-msg", "Connecting…", "info");
+  try {
+    await gh("");                       // repo reachable?
+    setMsg("connect-msg", "Loading game data and sets…", "info");
+    await loadGameData();
+    await loadSets();
+  } catch (err) {
+    S.token = ""; S.cfg = null;
+    setMsg("connect-msg", explain(err), "err");
+    S.busy = false; $("btn-connect").disabled = false;
+    return;
+  }
+  // remember
+  try {
+    sessionStorage.removeItem(STORE_KEY); localStorage.removeItem(STORE_KEY);
+    const box = { repo, branch, token };
+    (($("cfg-remember").checked ? localStorage : sessionStorage)).setItem(STORE_KEY, JSON.stringify(box));
+    if (!$("cfg-remember").checked) localStorage.setItem(STORE_KEY + "_repo", JSON.stringify({ repo, branch }));
+  } catch (e) { /* storage may be blocked: still works for this session */ }
+
+  $("cfg-token").value = "";
+  $("connect-card").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  $("btn-disconnect").classList.remove("hidden");
+  $("conn-status").textContent = `Connected to ${repo} (${branch})`;
+  setMsg("connect-msg", "");
+  S.busy = false; $("btn-connect").disabled = false;
+  render(); resetForm();
+}
+
+function disconnect() {
+  if (pendingCount() && !confirm("You have unpublished changes. Disconnect and lose them?")) return;
+  try { sessionStorage.removeItem(STORE_KEY); localStorage.removeItem(STORE_KEY); } catch (e) { /* ignore */ }
+  S.token = ""; S.cfg = null; S.rows = []; S.original.clear();
+  $("app").classList.add("hidden"); $("connect-card").classList.remove("hidden");
+  $("btn-disconnect").classList.add("hidden"); $("conn-status").textContent = "Not connected";
+}
+
+/* ============ validation (same rules as the calculator) ============ */
+function readForm() {
+  return {
+    name: $("f-name").value.trim().slice(0, 32),
+    pokemon: norm($("f-pokemon").value),
+    item: norm($("f-item").value),
+    ability: norm($("f-ability").value),
+    level: parseInt($("f-level").value, 10),
+    moves: [1, 2, 3, 4].map((i) => norm($("f-m" + i).value))
+  };
+}
+
+function validate(f) {
+  const mon = S.pokemonByName.get(f.pokemon);
+  if (!f.pokemon) return "Choose a Pokémon.";
+  if (!mon) return `“${fmt(f.pokemon)}” is not a Pokémon in the calculator data.`;
+  if (!f.item) return "Choose an item.";
+  if (!S.items.has(f.item)) return `“${fmt(f.item)}” is not an item in the calculator data.`;
+  if (!f.ability) return "Choose an ability.";
+  if (!mon.abilities.map(norm).includes(f.ability)) return `${fmt(f.ability)} is not an ability of ${fmt(mon.name)}.`;
+  if (!Number.isInteger(f.level) || f.level < 1 || f.level > 100) return "Level must be between 1 and 100.";
+  if (f.moves.some((m) => !m)) return "Fill all 4 moves.";
+  if (new Set(f.moves).size !== 4) return "The 4 moves must be different.";
+  const valid = new Set(mon.moves.map(norm));
+  const bad = f.moves.find((m) => !valid.has(m));
+  if (bad) return `${fmt(bad)} is not a move ${fmt(mon.name)} can learn in the calculator data.`;
+  return null;
+}
+
+const identity = (s) => [norm(s.pokemon), norm(s.item), norm(s.ability), Number(s.level) || 0, [...(s.moves || [])].map(norm).sort().join(",")].join("|");
+
+/* ============ actions ============ */
+function saveSet() {
+  const f = readForm();
+  const error = validate(f);
+  if (error) return setMsg("form-msg", error, "err");
+
+  const clash = S.rows.find((r) => r._state !== "deleted" && r.id !== S.editingId && identity(r) === identity(f));
+  if (clash) {
+    const description = clash.name ? ` (“${clash.name}”)` : "";
+    return setMsg("form-msg", `Duplicate blocked: this Pokémon already has an identical set${description} (same item, ability, level and four moves). Open its folder to review it.`, "err");
+  }
+  S.openFolders.add(f.pokemon);
+
+  if (S.editingId != null) {
+    const row = S.rows.find((r) => r.id === S.editingId);
+    Object.assign(row, { name: f.name, pokemon: f.pokemon, item: f.item, ability: f.ability, level: f.level, moves: f.moves });
+    row._state = S.original.has(row.id) && S.original.get(row.id) === snapshot(row) ? "orig" : (S.original.has(row.id) ? "edited" : "new");
+    setMsg("global-msg", `Updated ${fmt(f.pokemon)}. Press “Publish” to send it to the calculator.`, "info");
+  } else {
+    const id = Math.max(0, ...S.rows.map((r) => r.id || 0)) + 1;
+    S.rows.push({ id, name: f.name, pokemon: f.pokemon, item: f.item, ability: f.ability, level: f.level, ivs: 31, evs: 85, nature: "Hardy", moves: f.moves, _state: "new" });
+    setMsg("global-msg", `Added ${fmt(f.pokemon)}. Press “Publish” to send it to the calculator.`, "info");
+  }
+  resetForm(); render();
+}
+
+function editSet(id) {
+  const r = S.rows.find((x) => x.id === id);
+  if (!r || r._state === "deleted") return;
+  S.editingId = id;
+  $("f-pokemon").value = fmt(r.pokemon);
+  fillPokemonDependent(r.ability);
+  $("f-name").value = r.name || ""; $("f-level").value = r.level; $("f-item").value = fmt(r.item);
+  r.moves.forEach((m, i) => { $("f-m" + (i + 1)).value = fmt(m); });
+  $("form-title").textContent = `Edit set #${id}`;
+  $("btn-save").textContent = "Save changes";
+  $("btn-cancel-edit").classList.remove("hidden");
+  setMsg("form-msg", "");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function deleteSet(id) {
+  const r = S.rows.find((x) => x.id === id);
+  if (!r) return;
+  if (r._state === "new") {                       // never published: just drop it
+    S.rows = S.rows.filter((x) => x.id !== id);
+  } else {
+    if (!confirm(`Delete “${fmt(r.pokemon)}${r.name ? " — " + r.name : ""}”?\n\nIt disappears from the calculator after you press Publish (you can still undo before that).`)) return;
+    r._state = "deleted";
+  }
+  if (S.editingId === id) resetForm();
+  setMsg("global-msg", "Marked for deletion. Press “Publish” to remove it from the calculator.", "info");
+  render();
+}
+
+function undoDelete(id) {
+  const r = S.rows.find((x) => x.id === id);
+  if (!r) return;
+  r._state = S.original.get(r.id) === snapshot(r) ? "orig" : "edited";
+  render();
+}
+
+function resetForm() {
+  S.editingId = null;
+  ["f-pokemon", "f-name", "f-item", "f-m1", "f-m2", "f-m3", "f-m4"].forEach((id) => { $(id).value = ""; });
+  $("f-level").value = 100;
+  fillPokemonDependent("");
+  $("form-title").textContent = "Add a set";
+  $("btn-save").textContent = "Add set";
+  $("btn-cancel-edit").classList.add("hidden");
+  setMsg("form-msg", "");
+}
+
+function fillPokemonDependent(selectedAbility) {
+  const mon = S.pokemonByName.get(norm($("f-pokemon").value));
+  const sel = $("f-ability"); sel.textContent = "";
+  const dl = $("dl-moves"); dl.textContent = "";
+  if (!mon) {
+    const o = document.createElement("option"); o.value = ""; o.textContent = "Pick a Pokémon first"; sel.appendChild(o);
+    return;
+  }
+  mon.abilities.forEach((a) => { const o = document.createElement("option"); o.value = norm(a); o.textContent = fmt(a); sel.appendChild(o); });
+  if (selectedAbility) sel.value = norm(selectedAbility);
+  mon.moves.slice().sort().forEach((m) => { const o = document.createElement("option"); o.value = fmt(m); dl.appendChild(o); });
+}
+
+/* ============ render ============ */
+function pendingCount() { return S.rows.filter((r) => r._state !== "orig").length; }
+
+function render() {
+  const q = norm($("search").value);
+  const tbody = $("rows"); tbody.textContent = "";
+  const visible = S.rows
+    .filter((r) => !q || [r.pokemon, r.name, r.item, r.ability, ...(r.moves || [])].some((x) => norm(x).includes(q)))
+    .sort((a, b) => a.pokemon.localeCompare(b.pokemon) || String(a.name).localeCompare(String(b.name)));
+
+  const groups = new Map();
+  visible.forEach((r) => {
+    if (!groups.has(r.pokemon)) groups.set(r.pokemon, []);
+    groups.get(r.pokemon).push(r);
+  });
+
+  // Search results are expanded automatically; otherwise each Pokémon is a collapsible folder.
+  groups.forEach((items, pokemon) => {
+    const folderRow = document.createElement("tr");
+    folderRow.className = "folder-row";
+    const folderCell = document.createElement("td");
+    folderCell.colSpan = 5;
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "folder-toggle";
+    const isOpen = !!q || S.openFolders.has(pokemon);
+    const activeCount = items.filter((r) => r._state !== "deleted").length;
+    const pending = items.filter((r) => r._state !== "orig").length;
+    const icon = document.createElement("span");
+    icon.className = "folder-icon";
+    icon.textContent = isOpen ? "📂" : "📁";
+    const label = document.createElement("span");
+    label.textContent = fmt(pokemon);
+    const count = document.createElement("span");
+    count.className = "folder-count";
+    count.textContent = `${activeCount} set${activeCount === 1 ? "" : "s"}${pending ? ` · ${pending} pending` : ""}`;
+    const arrow = document.createElement("span");
+    arrow.textContent = isOpen ? "▾" : "▸";
+    toggle.append(icon, label, count, arrow);
+    toggle.setAttribute("aria-expanded", String(isOpen));
+    toggle.onclick = () => {
+      if (S.openFolders.has(pokemon)) S.openFolders.delete(pokemon);
+      else S.openFolders.add(pokemon);
+      render();
+    };
+    folderCell.appendChild(toggle);
+    folderRow.appendChild(folderCell);
+    tbody.appendChild(folderRow);
+
+    if (isOpen) {
+      items.forEach((r) => {
+        const tr = document.createElement("tr");
+        tr.className = "folder-set-row" + (r._state === "deleted" ? " deleted" : "");
+        const c1 = document.createElement("td");
+        const title = document.createElement("b");
+        title.textContent = r.name || `${fmt(r.item)} set`;
+        c1.appendChild(title);
+        if (r._state !== "orig") {
+          const tag = document.createElement("span");
+          tag.className = "tag " + r._state;
+          tag.textContent = r._state === "deleted" ? "DELETE" : r._state.toUpperCase();
+          c1.appendChild(tag);
+        }
+        const c2 = document.createElement("td");
+        c2.textContent = `${fmt(r.item)} · ${fmt(r.ability)}`;
+        const c3 = document.createElement("td");
+        c3.textContent = (r.moves || []).map(fmt).join(" / ");
+        const c4 = document.createElement("td");
+        c4.textContent = r.level;
+        const c5 = document.createElement("td");
+        c5.className = "act";
+        if (r._state === "deleted") {
+          const undo = document.createElement("button");
+          undo.textContent = "Undo";
+          undo.onclick = () => undoDelete(r.id);
+          c5.appendChild(undo);
+        } else {
+          const edit = document.createElement("button");
+          edit.textContent = "Edit";
+          edit.onclick = () => editSet(r.id);
+          const del = document.createElement("button");
+          del.textContent = "Delete";
+          del.className = "danger";
+          del.style.marginLeft = "6px";
+          del.onclick = () => deleteSet(r.id);
+          c5.append(edit, del);
+        }
+        tr.append(c1, c2, c3, c4, c5);
+        tbody.appendChild(tr);
+      });
+    }
+  });
+
+  const active = S.rows.filter((r) => r._state !== "deleted").length;
+  $("count").textContent = `(${active} on the calculator · ${groups.size} Pokémon folders${S.rows.length !== active ? `, ${S.rows.length - active} to delete` : ""})`;
+  $("empty").style.display = S.rows.length ? "none" : "block";
+
+  const n = pendingCount();
+  const added = S.rows.filter((r) => r._state === "new").length;
+  const edited = S.rows.filter((r) => r._state === "edited").length;
+  const removed = S.rows.filter((r) => r._state === "deleted").length;
+  $("pending-bar").classList.toggle("on", n > 0);
+  $("pending-text").textContent = `Unpublished changes: ${[added && added + " new", edited && edited + " edited", removed && removed + " to delete"].filter(Boolean).join(", ")}`;
+}
+
+/* ============ publish ============ */
+function cleanRow(r) {
+  return { id: r.id, name: r.name || "", pokemon: r.pokemon, item: r.item, ability: r.ability, level: r.level, ivs: r.ivs || 31, evs: r.evs || 85, nature: r.nature || "Hardy", moves: r.moves };
+}
+
+async function publish() {
+  if (S.busy || !pendingCount()) return;
+  const added = S.rows.filter((r) => r._state === "new").length;
+  const edited = S.rows.filter((r) => r._state === "edited").length;
+  const removed = S.rows.filter((r) => r._state === "deleted").length;
+  const final = S.rows.filter((r) => r._state !== "deleted").map(cleanRow).sort((a, b) => a.id - b.id);
+
+  // last safety net: everything that goes live must pass the same validation
+  for (const r of final) {
+    const err = validate({ name: r.name, pokemon: r.pokemon, item: r.item, ability: r.ability, level: r.level, moves: r.moves });
+    if (err) return setMsg("global-msg", `Set #${r.id} (${fmt(r.pokemon)}) is invalid: ${err}`, "err");
+  }
+
+  S.busy = true; $("btn-publish").disabled = true; setMsg("global-msg", "Publishing…", "info");
+  try {
+    const message = `sets: ${[added && `+${added} added`, edited && `${edited} edited`, removed && `${removed} removed`].filter(Boolean).join(", ")}`;
+    const res = await gh(`contents/${SETS_PATH}`, {
+      method: "PUT",
+      body: { message, content: b64encode(JSON.stringify(final, null, 2) + "\n"), sha: S.sha, branch: S.cfg.branch }
+    });
+    S.sha = res.content.sha;
+    S.rows = final.map((s) => ({ ...s, _state: "orig" }));
+    S.original = new Map(S.rows.map((r) => [r.id, snapshot(r)]));
+    setMsg("global-msg", "Published! The calculator shows the changes in about 1–2 minutes (GitHub Pages rebuilds the site).", "ok");
+    render();
+  } catch (err) {
+    setMsg("global-msg", explain(err), "err");
+  } finally {
+    S.busy = false; $("btn-publish").disabled = false;
+  }
+}
+
+async function reload() {
+  if (pendingCount() && !confirm("Discard your unpublished changes and reload from GitHub?")) return;
+  try { setMsg("global-msg", "Reloading…", "info"); await loadSets(); resetForm(); render(); setMsg("global-msg", "Reloaded from GitHub.", "ok"); }
+  catch (err) { setMsg("global-msg", explain(err), "err"); }
+}
+
+function discard() {
+  if (!confirm("Discard all unpublished changes?")) return;
+  S.rows = S.rows.filter((r) => r._state !== "new").map((r) => ({ ...r, _state: "orig" }));
+  // restore edited rows from their published snapshot
+  S.rows.forEach((r) => {
+    const snap = S.original.get(r.id);
+    if (snap && snap !== snapshot(r)) { const o = JSON.parse(snap); Object.assign(r, { name: o.n, pokemon: o.p, item: o.i, ability: o.a, level: o.l, moves: o.m }); }
+  });
+  resetForm(); setMsg("global-msg", "Changes discarded.", "info"); render();
+}
+
+function backup() {
+  const data = JSON.stringify(S.rows.filter((r) => r._state !== "deleted").map(cleanRow), null, 2) + "\n";
+  const a = document.createElement("a");
+  a.href = "data:application/json;charset=utf-8," + encodeURIComponent(data);
+  a.download = `sets-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ============ wiring ============ */
+$("btn-connect").onclick = connect;
+$("btn-disconnect").onclick = disconnect;
+$("btn-save").onclick = saveSet;
+$("btn-clear").onclick = resetForm;
+$("btn-cancel-edit").onclick = resetForm;
+$("btn-publish").onclick = publish;
+$("btn-discard").onclick = discard;
+$("btn-reload").onclick = reload;
+$("btn-backup").onclick = backup;
+$("search").addEventListener("input", render);
+$("f-pokemon").addEventListener("change", () => {
+  fillPokemonDependent("");
+  ["f-m1", "f-m2", "f-m3", "f-m4"].forEach((id) => { $(id).value = ""; });
+});
+window.addEventListener("beforeunload", (e) => { if (S.rows.length && pendingCount()) { e.preventDefault(); e.returnValue = ""; } });
+
+// prefill from storage (token only when the user asked to remember it)
+try {
+  const saved = JSON.parse(sessionStorage.getItem(STORE_KEY) || localStorage.getItem(STORE_KEY) || "null");
+  const last = JSON.parse(localStorage.getItem(STORE_KEY + "_repo") || "null") || saved;
+  if (last) { $("cfg-repo").value = last.repo || ""; $("cfg-branch").value = last.branch || "main"; }
+  if (saved && saved.token) { $("cfg-token").value = saved.token; $("cfg-remember").checked = !!localStorage.getItem(STORE_KEY); }
+} catch (e) { /* ignore */ }
+</script>
+</body>
+</html>

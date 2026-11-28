@@ -24,7 +24,7 @@ In the browser console (F12): `runDamageTestCases()`; see `docs/dev-console-comm
 
 ## Feedback from players
 
-The **💬 Send feedback** button (header and footer) collects category, text, optional screenshots (uploaded manually to the opened GitHub issue), the current calculation, app version and recent JavaScript errors. The **📦 Send my sets** button opens a pre-filled set-submission issue for the currently selected Pokémon. Since there is no server it opens a pre-filled **GitHub issue** (`window.GITHUB_REPO` in `frontend/index.html`) or your Discord / form (`window.FEEDBACK_FALLBACK_URL`). Guide for testers: `docs/BETA_TESTING.md`.
+The **💬 Send feedback** button (header and footer) collects category, text, optional real screenshots selected by the player; the first image is copied to the clipboard for pasting into the opened GitHub issue, the current calculation, app version and recent JavaScript errors. The **📷 Send Team Preview** button lets a player select a real screenshot captured in-game and submit it with feedback. Since there is no server it opens a pre-filled **GitHub issue** (`window.GITHUB_REPO` in `frontend/index.html`) or your Discord / form (`window.FEEDBACK_FALLBACK_URL`). Guide for testers: `docs/BETA_TESTING.md`.
 
 ## Managing sets (owner only)
 

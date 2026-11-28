@@ -74,7 +74,7 @@ body {
 
 .calc-header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
     column-gap: 12px;
     margin-bottom: 6px;
@@ -86,6 +86,8 @@ body {
     display: flex;
     align-items: center;
     gap: 12px;
+    flex-wrap: wrap;
+    min-width: 0;
 }
 
 .calc-header h1 {
@@ -105,6 +107,8 @@ body {
     color: var(--text);
     font-size: 0.85em;
     font-weight: 700;
+    flex: 0 0 auto;
+    white-space: nowrap;
 }
 
 .results-strip {
@@ -758,8 +762,8 @@ input[type="number"] {
 }
 
 .header-clear-center {
-    grid-column: 2;
-    justify-self: center;
+    grid-column: 1;
+    justify-self: start;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1218,6 +1222,7 @@ a:focus-visible,
     display: flex;
     gap: 8px;
     align-items: center;
+    flex-wrap: wrap;
 }
 
 .feedback-open-button {

@@ -19,6 +19,7 @@
         { value: "missing", label: "Missing Pokémon, move, item or ability" },
         { value: "suggestion", label: "Suggestion / new feature" },
         { value: "design", label: "Design / readability" },
+        { value: "team-preview", label: "In-game Team Preview submission" },
         { value: "other", label: "Other" }
     ];
 
@@ -103,7 +104,7 @@
         });
         const screenshotHelp = el("p", {
             class: "fb-file-help",
-            text: "Optional: attach up to 5 screenshots (5 MB each). GitHub does not accept automatic uploads from this static site: after the issue opens, use GitHub’s attachment control to choose these images from your device."
+            text: "Choose the real screenshot you took in PokéMMO (Team Preview). We will prepare it for the GitHub submission; if clipboard image upload is unavailable, the screenshot will download so you can attach it."
         });
         const screenshotList = el("div", { id: "fb-screenshot-list", class: "fb-file-list" });
         screenshots.addEventListener("change", () => {
@@ -233,7 +234,7 @@
             "",
             "--- context ---",
             JSON.stringify(payload.context),
-            payload.screenshotNames && payload.screenshotNames.length ? `Screenshots selected (please attach these files manually in GitHub): ${payload.screenshotNames.join(", ")}` : "No screenshots attached."
+            payload.screenshotNames && payload.screenshotNames.length ? `Player-provided in-game screenshot(s): ${payload.screenshotNames.join(", ")}` : "No screenshots attached."
         ].filter((line, index) => line !== "" || index > 1).join("\n");
     }
 
@@ -249,38 +250,108 @@
     // The site is static (GitHub Pages), so there is no server to receive feedback. Free channels:
     //  - window.FEEDBACK_GITHUB_REPO = "user/repo": opens a pre-filled GitHub issue
     //  - window.FEEDBACK_FALLBACK_URL = "https://discord.gg/..." or a Google Form
+    async function fileAsPng(file) {
+        if (file.type === "image/png") return file;
+        const bitmap = await createImageBitmap(file);
+        const canvas = document.createElement("canvas");
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        canvas.getContext("2d").drawImage(bitmap, 0, 0);
+        bitmap.close();
+        return new Promise((resolve, reject) => {
+            canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not prepare screenshot.")), "image/png");
+        });
+    }
+
+    async function copyScreenshotToClipboard(file) {
+        if (!navigator.clipboard || !window.ClipboardItem || !window.isSecureContext) return false;
+        try {
+            const png = await fileAsPng(file);
+            await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+            return true;
+        } catch (error) {
+            console.warn("Clipboard screenshot upload unavailable:", error);
+            return false;
+        }
+    }
+
+    function downloadScreenshot(file) {
+        const url = URL.createObjectURL(file);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = file.name || "pokemmo-team-preview.png";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+
     async function sendFeedback(payload) {
         const text = formatReportText(payload);
-        const copied = await copyToClipboard(text);
         const repo = window.FEEDBACK_GITHUB_REPO || window.GITHUB_REPO;
         const fallbackUrl = window.FEEDBACK_FALLBACK_URL;
+        const screenshots = payload.screenshots || [];
+
+        // Open the issue window immediately during the submit gesture; start image clipboard
+        // preparation before any other await so popup/clipboard permissions are less likely to expire.
+        const issueWindow = repo ? window.open("about:blank", "_blank") : null;
+        if (repo && !issueWindow) {
+            setStatus("Allow pop-ups for this site, then send the feedback again.", "error");
+            return false;
+        }
+        if (issueWindow) issueWindow.document.write("<title>Preparing feedback…</title><p style='font:16px Arial;padding:24px'>Preparing your feedback and screenshot…</p>");
+        const screenshotPromise = screenshots.length ? copyScreenshotToClipboard(screenshots[0]) : Promise.resolve(false);
+        const copied = screenshots.length ? false : await copyToClipboard(text);
 
         if (repo) {
-            const title = `[${payload.category}] ${payload.message.slice(0, 70).replace(/\s+/g, " ")}`;
-            const body = text.slice(0, 5500);
-            const url = `https://github.com/${repo}/issues/new?labels=${encodeURIComponent("beta-feedback")}&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
-            window.open(url, "_blank", "noopener");
-            setStatus("GitHub opened with your report filled in. Press “Submit new issue” there to send it.", "success");
-            return true;
-        }
+            let screenshotCopied = false;
+            if (screenshots.length) screenshotCopied = await screenshotPromise;
+            if (screenshots.length && !screenshotCopied) screenshots.forEach(downloadScreenshot);
+            if (screenshotCopied) screenshots.slice(1).forEach(downloadScreenshot);
 
-        if (fallbackUrl) {
-            window.open(fallbackUrl, "_blank", "noopener");
+            const screenshotInstruction = !screenshots.length
+                ? "No screenshot attached."
+                : screenshotCopied
+                    ? (screenshots.length > 1
+                        ? "The first real in-game screenshot is copied to your clipboard. Paste it into this issue (Ctrl+V / Cmd+V); the remaining selected images were downloaded and must also be attached."
+                        : "The real in-game Team Preview screenshot is copied to your clipboard. Paste it into this issue (Ctrl+V / Cmd+V) before submitting.")
+                    : "The screenshot file(s) were downloaded. Attach them to this issue before submitting.";
+            const body = [
+                text,
+                "",
+                "--- screenshot upload ---",
+                screenshotInstruction,
+                screenshots.length > 1 ? `Selected files: ${screenshots.map((file) => file.name).join(", ")}` : ""
+            ].filter(Boolean).join("\n").slice(0, 5500);
+            const title = `[${payload.category}] ${payload.message.slice(0, 70).replace(/\s+/g, " ")}`;
+            const url = `https://github.com/${repo}/issues/new?labels=${encodeURIComponent(payload.category === "team-preview" ? "team-preview-submission" : "beta-feedback")}&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+            issueWindow.location.href = url;
             setStatus(
-                copied
-                    ? "Your report was copied. Paste it in the page that just opened."
-                    : "Please copy your text and paste it in the page that just opened.",
+                screenshots.length
+                    ? (screenshotCopied
+                        ? "GitHub opened. Paste your in-game screenshot into the issue (Ctrl+V / Cmd+V), then submit it."
+                        : "GitHub opened and your screenshot was downloaded. Attach it to the issue, then submit.")
+                    : "GitHub opened with your report filled in. Submit the issue there.",
                 "success"
             );
             return true;
         }
 
-        setStatus(
-            copied
-                ? "No feedback channel is configured. Your report was copied to the clipboard; please send it to the site owner."
-                : "No feedback channel is configured. Please copy your text and send it to the site owner.",
-            "error"
-        );
+        if (fallbackUrl) {
+            if (screenshots.length) {
+                const screenshotCopied = await screenshotPromise;
+                if (!screenshotCopied) screenshots.forEach(downloadScreenshot);
+            }
+            window.open(fallbackUrl, "_blank", "noopener");
+            setStatus(copied ? "Your report was copied. Paste it in the page that just opened." : "Please paste your report in the page that just opened.", "success");
+            return true;
+        }
+
+        if (screenshots.length) {
+            const screenshotCopied = await screenshotPromise;
+            if (!screenshotCopied) screenshots.forEach(downloadScreenshot);
+        }
+        setStatus(copied ? "No feedback channel is configured. Your report was copied; send it to the site owner." : "No feedback channel is configured. Please send your report to the site owner.", "error");
         return false;
     }
 
@@ -296,12 +367,21 @@
             return;
         }
 
+        const selectedScreenshots = Array.from(document.getElementById("fb-screenshots").files || []);
+        const category = document.getElementById("fb-category").value;
+        if (category === "team-preview" && !selectedScreenshots.length) {
+            setStatus("Please select the screenshot you took in the in-game Team Preview first.", "error");
+            document.getElementById("fb-screenshots").focus();
+            return;
+        }
+
         const payload = {
-            category: document.getElementById("fb-category").value,
+            category: category,
             message,
             contact: document.getElementById("fb-contact").value.trim(),
             website: document.getElementById("fb-website").value,
             context: buildContext(document.getElementById("fb-attach").checked),
+            screenshots: selectedScreenshots,
             screenshotNames: Array.from(document.getElementById("fb-screenshots").files || []).map((file) => file.name)
         };
 
@@ -316,53 +396,16 @@
         }
     });
 
-    async function sendCurrentSets() {
-        const get = (id) => typeof getCalculatorFieldValue === "function" ? (getCalculatorFieldValue(id) || "") : (document.getElementById(id)?.value || "");
-        const sides = ["left", "right"].map((side, index) => {
-            const pokemon = get(`${side}-pokemon`).trim();
-            if (!pokemon) return "";
-            const moves = [1, 2, 3, 4].map((n) => get(`${side}-move${n}`).trim()).filter(Boolean);
-            return [
-                `### Pokémon ${index + 1}: ${pokemon}`,
-                `- Item: ${get(`${side}-item`) || "Not specified"}`,
-                `- Ability: ${get(`${side}-ability`) || "Not specified"}`,
-                `- Level: ${get(`${side}-level`) || "Not specified"}`,
-                `- Moves: ${moves.length ? moves.join(", ") : "Not specified"}`
-            ].join("\n");
-        }).filter(Boolean);
-
-        if (!sides.length) {
-            window.alert("Select at least one Pokémon and fill in its set before sending.");
-            return;
-        }
-
-        const repo = window.FEEDBACK_GITHUB_REPO || window.GITHUB_REPO;
-        if (!repo) {
-            window.alert("No GitHub repository is configured for set submissions.");
-            return;
-        }
-        const body = [
-            "A player is submitting the following Randoms set(s) for review.",
-            "Please validate the set(s) before adding them to the public database.",
-            "",
-            ...sides,
-            "",
-            "--- app context ---",
-            `Version: ${META.version}`,
-            `Page: ${window.location.href}`
-        ].join("\n");
-        try { await copyToClipboard(body); } catch (_) { /* URL body remains prefilled */ }
-        const title = `[Set submission] ${sides.length === 1 ? get("left-pokemon") || get("right-pokemon") : "Battle sets"}`;
-        const url = `https://github.com/${repo}/issues/new?labels=${encodeURIComponent("set-submission")}&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
-        window.open(url, "_blank", "noopener");
-    }
-
     function init() {
         const versionLabel = document.getElementById("app-version");
         if (versionLabel) versionLabel.textContent = `v${META.version}`;
 
-        const setsButton = document.getElementById("send-sets-button");
-        if (setsButton) setsButton.addEventListener("click", sendCurrentSets);
+        const teamPreviewButton = document.getElementById("send-sets-button");
+        if (teamPreviewButton) {
+            teamPreviewButton.textContent = "📷 Send Team Preview";
+            teamPreviewButton.setAttribute("aria-label", "Send an in-game Team Preview screenshot");
+            teamPreviewButton.addEventListener("click", () => openModal({ category: "team-preview" }));
+        }
 
         ["open-feedback-button", "open-feedback-footer"].forEach((id) => {
             const button = document.getElementById(id);

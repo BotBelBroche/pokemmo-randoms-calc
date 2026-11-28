@@ -1,6 +1,6 @@
 # PokéMMO Randoms Damage Calculator
 
-Static damage calculator for PokéMMO Randoms (Gen 5). **Current build: `0.9.0-beta.1` (public test).**
+Static damage calculator for PokéMMO Randoms (Gen 5). **Current build: `0.9.0-beta.2` (public test).**
 Hosted for free on GitHub Pages. No server, no database, no accounts.
 
 ## How it works
@@ -24,7 +24,7 @@ In the browser console (F12): `runDamageTestCases()`; see `docs/dev-console-comm
 
 ## Feedback from players
 
-The **💬 Send feedback** button (header and footer) collects category, text and (optionally) the current calculation, app version and recent JavaScript errors. Since there is no server it opens a pre-filled **GitHub issue** (`window.GITHUB_REPO` in `frontend/index.html`) or your Discord / form (`window.FEEDBACK_FALLBACK_URL`). Guide for testers: `docs/BETA_TESTING.md`.
+The **💬 Send feedback** button (header and footer) collects category, text, optional screenshots (uploaded manually to the opened GitHub issue), the current calculation, app version and recent JavaScript errors. The **📦 Send my sets** button opens a pre-filled set-submission issue for the currently selected Pokémon. Since there is no server it opens a pre-filled **GitHub issue** (`window.GITHUB_REPO` in `frontend/index.html`) or your Discord / form (`window.FEEDBACK_FALLBACK_URL`). Guide for testers: `docs/BETA_TESTING.md`.
 
 ## Managing sets (owner only)
 

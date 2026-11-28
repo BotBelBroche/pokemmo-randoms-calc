@@ -825,7 +825,7 @@ function initializeBoostSelectors() {
         const select = document.getElementById(id);
         select.innerHTML = "";
 
-        for (let i = -6; i <= 6; i++) {
+        for (let i = 6; i >= -6; i--) {
             const option = document.createElement("option");
             option.value = i;
             option.textContent = i > 0 ? `+${i}` : String(i);

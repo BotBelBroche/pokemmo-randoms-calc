@@ -11,6 +11,8 @@
     const META = window.APP_META || { version: "dev", build: "" };
     const MAX_MESSAGE = 2000;
     const MIN_MESSAGE = 10;
+    const MAX_SCREENSHOTS = 5;
+    const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
     const CATEGORIES = [
         { value: "wrong-damage", label: "Wrong damage / calculation" },
         { value: "bug", label: "Bug / something is broken" },
@@ -95,6 +97,25 @@
         });
 
         const counter = el("div", { class: "fb-counter", id: "fb-counter", text: `0 / ${MAX_MESSAGE}` });
+        const screenshots = el("input", {
+            id: "fb-screenshots", type: "file", accept: "image/*", multiple: "multiple",
+            class: "form-control fb-file-input"
+        });
+        const screenshotHelp = el("p", {
+            class: "fb-file-help",
+            text: "Optional: attach up to 5 screenshots (5 MB each). GitHub does not accept automatic uploads from this static site: after the issue opens, use GitHub’s attachment control to choose these images from your device."
+        });
+        const screenshotList = el("div", { id: "fb-screenshot-list", class: "fb-file-list" });
+        screenshots.addEventListener("change", () => {
+            const files = Array.from(screenshots.files || []);
+            const invalid = files.find((file) => !file.type.startsWith("image/") || file.size > MAX_SCREENSHOT_BYTES);
+            if (files.length > MAX_SCREENSHOTS || invalid) {
+                screenshots.value = "";
+                screenshotList.textContent = "Choose up to 5 image files, each no larger than 5 MB.";
+                return;
+            }
+            screenshotList.textContent = files.length ? files.map((file) => `${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)`).join(" · ") : "No screenshots selected.";
+        });
         message.addEventListener("input", () => {
             counter.textContent = `${message.value.length} / ${MAX_MESSAGE}`;
             if (message.value.trim().length >= MIN_MESSAGE) setStatus("", "");
@@ -136,6 +157,8 @@
             el("label", { for: "fb-message", text: "Details" }),
             message,
             counter,
+            el("label", { for: "fb-screenshots", text: "Screenshots (optional)" }),
+            screenshots, screenshotHelp, screenshotList,
             el("label", { for: "fb-contact", text: "Contact (optional)" }),
             contact,
             honeypot,
@@ -209,7 +232,8 @@
             payload.contact ? `Contact: ${payload.contact}` : "",
             "",
             "--- context ---",
-            JSON.stringify(payload.context)
+            JSON.stringify(payload.context),
+            payload.screenshotNames && payload.screenshotNames.length ? `Screenshots selected (please attach these files manually in GitHub): ${payload.screenshotNames.join(", ")}` : "No screenshots attached."
         ].filter((line, index) => line !== "" || index > 1).join("\n");
     }
 
@@ -277,7 +301,8 @@
             message,
             contact: document.getElementById("fb-contact").value.trim(),
             website: document.getElementById("fb-website").value,
-            context: buildContext(document.getElementById("fb-attach").checked)
+            context: buildContext(document.getElementById("fb-attach").checked),
+            screenshotNames: Array.from(document.getElementById("fb-screenshots").files || []).map((file) => file.name)
         };
 
         submit.disabled = true;
@@ -291,9 +316,53 @@
         }
     });
 
+    async function sendCurrentSets() {
+        const get = (id) => typeof getCalculatorFieldValue === "function" ? (getCalculatorFieldValue(id) || "") : (document.getElementById(id)?.value || "");
+        const sides = ["left", "right"].map((side, index) => {
+            const pokemon = get(`${side}-pokemon`).trim();
+            if (!pokemon) return "";
+            const moves = [1, 2, 3, 4].map((n) => get(`${side}-move${n}`).trim()).filter(Boolean);
+            return [
+                `### Pokémon ${index + 1}: ${pokemon}`,
+                `- Item: ${get(`${side}-item`) || "Not specified"}`,
+                `- Ability: ${get(`${side}-ability`) || "Not specified"}`,
+                `- Level: ${get(`${side}-level`) || "Not specified"}`,
+                `- Moves: ${moves.length ? moves.join(", ") : "Not specified"}`
+            ].join("\n");
+        }).filter(Boolean);
+
+        if (!sides.length) {
+            window.alert("Select at least one Pokémon and fill in its set before sending.");
+            return;
+        }
+
+        const repo = window.FEEDBACK_GITHUB_REPO || window.GITHUB_REPO;
+        if (!repo) {
+            window.alert("No GitHub repository is configured for set submissions.");
+            return;
+        }
+        const body = [
+            "A player is submitting the following Randoms set(s) for review.",
+            "Please validate the set(s) before adding them to the public database.",
+            "",
+            ...sides,
+            "",
+            "--- app context ---",
+            `Version: ${META.version}`,
+            `Page: ${window.location.href}`
+        ].join("\n");
+        try { await copyToClipboard(body); } catch (_) { /* URL body remains prefilled */ }
+        const title = `[Set submission] ${sides.length === 1 ? get("left-pokemon") || get("right-pokemon") : "Battle sets"}`;
+        const url = `https://github.com/${repo}/issues/new?labels=${encodeURIComponent("set-submission")}&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+        window.open(url, "_blank", "noopener");
+    }
+
     function init() {
         const versionLabel = document.getElementById("app-version");
         if (versionLabel) versionLabel.textContent = `v${META.version}`;
+
+        const setsButton = document.getElementById("send-sets-button");
+        if (setsButton) setsButton.addEventListener("click", sendCurrentSets);
 
         ["open-feedback-button", "open-feedback-footer"].forEach((id) => {
             const button = document.getElementById(id);

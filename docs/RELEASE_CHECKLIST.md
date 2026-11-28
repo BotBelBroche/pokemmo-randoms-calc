@@ -1,4 +1,4 @@
-# Release checklist: beta 0.9.0-beta.1 (static site)
+# Release checklist: beta 0.9.0-beta.2 (static site)
 
 ## Before publishing
 - [ ] `python -m unittest discover tests -v` passes (sets and data are valid)

@@ -15,7 +15,7 @@
 cd Random_Calculator
 git init
 git add .
-git commit -m "Beta 0.9.0-beta.1"
+git commit -m "Beta 0.9.0-beta.2"
 git branch -M main
 git remote add origin https://github.com/O-TEU-UTILIZADOR/pokemmo-randoms-calc.git
 git push -u origin main

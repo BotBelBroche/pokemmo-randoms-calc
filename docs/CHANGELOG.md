@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.0-beta.1 (2026-11-28): first public test build
+## 0.9.0-beta.2 (2026-11-28): first public test build
 
 ### Direction
 - The site is now **100% static** (GitHub Pages). Players can no longer add sets or vote on them (button, modal and voting UI removed), so fake sets are impossible.

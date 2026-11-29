@@ -3,9 +3,9 @@ main = "worker.js"
 compatibility_date = "2024-11-01"
 
 [vars]
-INBOX_REPO = "YOUR-USER/pokemmo-randoms-inbox"
+INBOX_REPO = "BotBelBroche/pokemmo-randoms-inbox"
 INBOX_BRANCH = "main"
-ALLOWED_ORIGINS = "https://YOUR-USER.github.io"
+ALLOWED_ORIGINS = "https://botbelbroche.github.io"
 MAX_PER_HOUR = "10"
 
 # Optional per-IP limit: create a KV namespace (wrangler kv namespace create RATE) and uncomment:

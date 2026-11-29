@@ -1,1 +1,53 @@
-[]
+[
+  {
+    "id": 1,
+    "name": "",
+    "pokemon": "golbat",
+    "item": "eviolite",
+    "ability": "inner-focus",
+    "level": 74,
+    "ivs": 31,
+    "evs": 85,
+    "nature": "Hardy",
+    "moves": [
+      "roost",
+      "whirlwind",
+      "u-turn",
+      "brave-bird"
+    ]
+  },
+  {
+    "id": 2,
+    "name": "",
+    "pokemon": "shedinja",
+    "item": "focus-sash",
+    "ability": "wonder-guard",
+    "level": 87,
+    "ivs": 31,
+    "evs": 85,
+    "nature": "Hardy",
+    "moves": [
+      "shadow-sneak",
+      "shadow-claw",
+      "x-scissor",
+      "return"
+    ]
+  },
+  {
+    "id": 3,
+    "name": "",
+    "pokemon": "octillery",
+    "item": "choice-scarf",
+    "ability": "sniper",
+    "level": 81,
+    "ivs": 31,
+    "evs": 85,
+    "nature": "Hardy",
+    "moves": [
+      "fire-blast",
+      "ice-beam",
+      "water-spout",
+      "bullet-seed"
+    ]
+  }
+]

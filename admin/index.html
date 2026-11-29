@@ -795,7 +795,11 @@ async function refreshInbox() {
   await loadInbox();
   setMsg("inbox-msg", "");
   renderInbox();                                    // shows the red error itself when there is one
-  if (!S.inbox.error) setMsg("inbox-msg", "Up to date.", "ok");
+  if (!S.inbox.error) {
+    setMsg("inbox-msg", "Up to date.", "ok");
+    // the red warning from the first connection no longer applies once the inbox opens
+    if ($("global-msg").textContent.startsWith("⚠ Could not open the inbox")) setMsg("global-msg", "");
+  }
 }
 
 // Is this set already in the set list (or another pending one)? Same rule as the Sets tab.

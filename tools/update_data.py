@@ -107,11 +107,33 @@ def download(kind, total, delay):
     return result
 
 
+def apply_extra_moves(rows):
+    """PokéMMO has moves the official games do not (e.g. Tyranitar + Pursuit as an egg move).
+    They live in pokemmo_extra_moves.json (written by the admin app) and are re-added after every download."""
+    extra_file = DATA_DIR / "pokemmo_extra_moves.json"
+    if not extra_file.exists():
+        return
+    extra = json.loads(extra_file.read_text(encoding="utf-8"))
+    by_name = {row["name"]: row for row in rows}
+    for name, moves in extra.items():
+        row = by_name.get(name)
+        if not row:
+            print(f"[pokemon] pokemmo_extra_moves.json: unknown Pokémon {name}, skipped")
+            continue
+        for move in moves:
+            if move not in row["moves"]:
+                row["moves"].append(move)
+                print(f"[pokemon] re-added PokéMMO-only move {name}: {move}")
+
+
 def save(kind, rows):
     filename, minimum = KINDS[kind][3], KINDS[kind][4]
 
     if len(rows) < minimum:
         raise SystemExit(f"Only {len(rows)} {kind} downloaded (expected at least {minimum}); keeping the old file.")
+
+    if kind == "pokemon":
+        apply_extra_moves(rows)
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     target = DATA_DIR / filename

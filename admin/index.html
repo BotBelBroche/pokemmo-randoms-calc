@@ -80,6 +80,7 @@ code{background:#111;padding:1px 5px;border-radius:3px}
 .pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .pgrid label{margin:0 0 2px;font-size:11px;color:var(--muted);font-weight:600}
 .pgrid .span2{grid-column:auto}
+.pgrid .mvwrap .mvwarn{top:calc(50% + 8px)}
 @media(max-width:1100px){.pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .chip{display:inline-block;font-size:11px;font-weight:800;padding:1px 7px;border-radius:8px;margin-right:6px}
 .chip.ok{background:#1d4a2a;color:var(--ok)}.chip.warn{background:#33290f;color:var(--warn)}.chip.bad{background:#3a1f1f;color:var(--bad)}
@@ -87,6 +88,13 @@ code{background:#111;padding:1px 5px;border-radius:3px}
 .pinfo div{margin:2px 0}
 .pinfo .w{color:var(--warn)}.pinfo .e{color:var(--bad)}.pinfo .n{color:var(--muted)}
 .pactions{display:flex;gap:8px;margin-top:8px;align-items:center}
+.mvwrap{position:relative}
+.mvwrap.has-warn input{border-color:var(--warn);padding-right:30px}
+.mvwarn{position:absolute;right:7px;top:50%;transform:translateY(-50%);cursor:help;color:var(--warn);font-size:15px;line-height:1;user-select:none}
+.pgrid .mvwarn{top:calc(50% + 7px)}
+.mvwarn::after{content:attr(data-tip);display:none;position:absolute;right:-6px;bottom:calc(100% + 10px);width:290px;max-width:80vw;padding:10px 12px;background:#000;color:#fff;border:1px solid var(--warn);border-radius:6px;font-size:12px;font-weight:400;line-height:1.45;white-space:normal;text-align:left;z-index:40;box-shadow:0 6px 20px #000a}
+.mvwarn:hover::after,.mvwarn:focus::after{display:block}
+.badge-err{background:#3a1f1f;color:var(--bad)}
 </style>
 </head>
 <body>
@@ -144,6 +152,7 @@ code{background:#111;padding:1px 5px;border-radius:3px}
         <button id="btn-inbox-refresh" title="Load new screenshots and their automatic readings from the private repository">Refresh</button>
       </div>
       <p class="help" style="margin:0 0 12px">Each player screenshot is read automatically (OCR) on GitHub. Compare every set with the picture, fix anything the reading got wrong, then press <b>Add</b> (it joins your set list; <b>Publish</b> sends it live) or <b>Delete</b> (it is discarded).</p>
+      <p class="small" id="inbox-status" style="margin:0 0 8px"></p>
       <div class="msg" id="inbox-msg"></div>
       <div id="inbox-list"></div>
     </section>
@@ -163,12 +172,12 @@ code{background:#111;padding:1px 5px;border-radius:3px}
         </div>
         <label>Moves (4 different)</label>
         <div class="moves">
-          <input id="f-m1" list="dl-moves" placeholder="Move 1" autocomplete="off">
-          <input id="f-m2" list="dl-moves" placeholder="Move 2" autocomplete="off">
-          <input id="f-m3" list="dl-moves" placeholder="Move 3" autocomplete="off">
-          <input id="f-m4" list="dl-moves" placeholder="Move 4" autocomplete="off">
+          <div class="mvwrap"><input id="f-m1" list="dl-moves" placeholder="Move 1" autocomplete="off"></div>
+          <div class="mvwrap"><input id="f-m2" list="dl-moves" placeholder="Move 2" autocomplete="off"></div>
+          <div class="mvwrap"><input id="f-m3" list="dl-moves" placeholder="Move 3" autocomplete="off"></div>
+          <div class="mvwrap"><input id="f-m4" list="dl-moves" placeholder="Move 4" autocomplete="off"></div>
         </div>
-        <p class="help">Only Pokémon, abilities, items and moves that exist in the calculator data are accepted (a move outside the Pokémon's learnset data is allowed with a note, because the game is the source of truth). Randoms use a fixed spread (IV 31 / EV 85 / neutral), so nothing else to fill.</p>
+        <p class="help">Only Pokémon, abilities, items and moves that exist in the calculator data are accepted (a move outside the Pokémon's learnable-moves list gets a ⚠: hover it to read why. It is allowed, and Publish adds it to that list). Randoms use a fixed spread (IV 31 / EV 85 / neutral), so nothing else to fill.</p>
         <div class="actions">
           <button id="btn-save" class="primary">Add set</button>
           <button id="btn-cancel-edit" class="hidden">Cancel edit</button>
@@ -240,10 +249,10 @@ const S = {
 };
 
 /* ============ GitHub API ============ */
-async function gh(path, { method = "GET", body, raw = false, blob = false, repo } = {}) {
+async function gh(path, { method = "GET", body, raw = false, blob = false, text = false, repo } = {}) {
   const url = `https://api.github.com/repos/${repo || S.cfg.repo}${path ? "/" + path : ""}`;
   const headers = {
-    "Accept": (raw || blob) ? "application/vnd.github.raw+json" : "application/vnd.github+json",
+    "Accept": (raw || blob || text) ? "application/vnd.github.raw+json" : "application/vnd.github+json",
     "Authorization": `Bearer ${S.token}`,
     "X-GitHub-Api-Version": "2022-11-28"
   };
@@ -257,6 +266,7 @@ async function gh(path, { method = "GET", body, raw = false, blob = false, repo 
     throw err;
   }
   if (blob) return res.blob();
+  if (text) return res.text();
   return res.json();
 }
 
@@ -348,6 +358,7 @@ async function connect() {
   setMsg("connect-msg", "");
   S.busy = false; $("btn-connect").disabled = false;
   render(); resetForm(); renderInbox(); showTab("sets");
+  if (S.inbox.error) setMsg("global-msg", "⚠ " + S.inbox.error, "err");
 }
 
 function disconnect() {
@@ -386,12 +397,41 @@ function validate(f) {
   return null;
 }
 
+function learnTip(move, monName) {
+  return `${fmt(move)} is not in ${fmt(monName)}'s list of learnable moves in the calculator data. That list comes from the official games, but PokéMMO gives some Pokémon moves the official games do not (for example, Tyranitar learns Pursuit as an egg move in PokéMMO). If this matches what the game shows (for example the player's screenshot), add the set anyway: when you press Publish, ${fmt(move)} is added to ${fmt(monName)}'s learnable moves.`;
+}
+
+// puts / removes the ⚠ (with its hover explanation) inside a move field wrapper
+function setMoveWarn(wrap, tip) {
+  let w = wrap.querySelector(".mvwarn");
+  wrap.classList.toggle("has-warn", !!tip);
+  if (!tip) { if (w) w.remove(); return; }
+  if (!w) { w = document.createElement("span"); w.className = "mvwarn"; w.tabIndex = 0; w.textContent = "⚠"; wrap.appendChild(w); }
+  w.dataset.tip = tip; w.setAttribute("aria-label", tip);
+}
+
+function offLearnset(f) {
+  const mon = S.pokemonByName.get(f.pokemon);
+  if (!mon) return [];
+  const learn = new Set(mon.moves.map(norm));
+  return f.moves.map((m, i) => ({ i, move: m, mon: mon.name })).filter((x) => x.move && S.moves.has(x.move) && !learn.has(x.move));
+}
+
+function refreshFormMoveWarnings() {
+  const f = { pokemon: norm($("f-pokemon").value), moves: ["f-m1", "f-m2", "f-m3", "f-m4"].map((id) => norm($(id).value)) };
+  const off = offLearnset(f);
+  ["f-m1", "f-m2", "f-m3", "f-m4"].forEach((id, i) => {
+    const hit = off.find((x) => x.i === i);
+    setMoveWarn($(id).parentElement, hit ? learnTip(hit.move, hit.mon) : "");
+  });
+}
+
 // Not blocking: the game shows moves that the (PokéAPI) learnsets do not list, so the picture wins.
 function learnsetNotes(f) {
   const mon = S.pokemonByName.get(f.pokemon);
   if (!mon) return [];
   const learn = new Set(mon.moves.map(norm));
-  return f.moves.filter((m) => m && !learn.has(m)).map((m) => `${fmt(m)} is not in the learnset data for ${fmt(mon.name)}`);
+  return f.moves.filter((m) => m && S.moves.has(m) && !learn.has(m)).map((m) => `${fmt(m)} is not in the learnable moves of ${fmt(mon.name)}`);
 }
 
 const identity = (s) => [norm(s.pokemon), norm(s.item), norm(s.ability), Number(s.level) || 0, [...(s.moves || [])].map(norm).sort().join(",")].join("|");
@@ -418,7 +458,7 @@ function saveSet() {
     const id = Math.max(0, ...S.rows.map((r) => r.id || 0)) + 1;
     S.rows.push({ id, name: f.name, pokemon: f.pokemon, item: f.item, ability: f.ability, level: f.level, ivs: 31, evs: 85, nature: "Hardy", moves: f.moves, _state: "new" });
     const notes = learnsetNotes(f);
-    setMsg("global-msg", `Added ${fmt(f.pokemon)}. Press “Publish” to send it to the calculator.${notes.length ? " Note: " + notes.join("; ") + "." : ""}`, "info");
+    setMsg("global-msg", `Added ${fmt(f.pokemon)}. Press “Publish” to send it to the calculator.${notes.length ? " Note: " + notes.join("; ") + ". Publish will add them to the learnable moves." : ""}`, "info");
   }
   resetForm(); render();
 }
@@ -431,6 +471,7 @@ function editSet(id) {
   fillPokemonDependent(r.ability);
   $("f-name").value = r.name || ""; $("f-level").value = r.level; $("f-item").value = fmt(r.item);
   r.moves.forEach((m, i) => { $("f-m" + (i + 1)).value = fmt(m); });
+  refreshFormMoveWarnings();
   $("form-title").textContent = `Edit set #${id}`;
   $("btn-save").textContent = "Save changes";
   $("btn-cancel-edit").classList.remove("hidden");
@@ -465,6 +506,7 @@ function resetForm() {
   ["f-pokemon", "f-name", "f-item", "f-m1", "f-m2", "f-m3", "f-m4"].forEach((id) => { $(id).value = ""; });
   $("f-level").value = 100;
   fillPokemonDependent("");
+  refreshFormMoveWarnings();
   $("form-title").textContent = "Add a set";
   $("btn-save").textContent = "Add set";
   $("btn-cancel-edit").classList.add("hidden");
@@ -594,6 +636,44 @@ function cleanRow(r) {
   return { id: r.id, name: r.name || "", pokemon: r.pokemon, item: r.item, ability: r.ability, level: r.level, ivs: r.ivs || 31, evs: r.evs || 85, nature: r.nature || "Hardy", moves: r.moves };
 }
 
+// Moves that PokéMMO has but the official-games data lacks: add them to pokemon.json (the file the
+// calculator reads) and remember them in pokemmo_extra_moves.json (so a data refresh never loses them).
+function collectLearnsetAdditions() {
+  const add = {};
+  S.rows.filter((r) => r._state === "new" || r._state === "edited").forEach((r) => {
+    offLearnset({ pokemon: r.pokemon, moves: r.moves }).forEach((x) => { (add[norm(x.mon)] = add[norm(x.mon)] || new Set()).add(x.move); });
+  });
+  return add;
+}
+
+async function updateLearnsets(additions) {
+  const ref = `?ref=${encodeURIComponent(S.cfg.branch)}`;
+  const dir = await gh(`contents/${DATA_DIR.replace(/\/$/, "")}${ref}`);
+  const shaOf = (name) => (Array.isArray(dir) ? dir.find((f) => f.name === name) : null)?.sha;
+  const text = await gh(`contents/${DATA_DIR}pokemon.json${ref}`, { text: true });      // fresh copy: never overwrite someone else's change
+  const eol = text.includes("\r\n") ? "\r\n" : "\n", tail = /\n$/.test(text) ? eol : "";
+  const list = JSON.parse(text);
+  const changes = [];
+  Object.entries(additions).forEach(([name, moves]) => {
+    const mon = list.find((p) => norm(p.name) === name);
+    if (!mon) return;
+    const have = new Set(mon.moves.map(norm));
+    moves.forEach((m) => { if (!have.has(m)) { mon.moves.push(m); changes.push([name, m]); } });
+  });
+  if (!changes.length) return [];
+  let extras = {};
+  try { extras = JSON.parse(await gh(`contents/${DATA_DIR}pokemmo_extra_moves.json${ref}`, { text: true })); } catch (e) { if (e.status !== 404) throw e; }
+  changes.forEach(([name, m]) => { extras[name] = [...new Set([...(extras[name] || []), m])].sort(); });
+  const sorted = Object.fromEntries(Object.keys(extras).sort().map((k) => [k, extras[k]]));
+  const label = changes.map(([n, m]) => `${n} +${m}`).join(", ");
+  await gh(`contents/${DATA_DIR}pokemon.json`, { method: "PUT", body: { message: `learnsets: ${label} (PokéMMO-only moves)`, content: b64encode(JSON.stringify(list, null, 4).replace(/\n/g, eol) + tail), sha: shaOf("pokemon.json"), branch: S.cfg.branch } });
+  const body = { message: `learnsets: record ${label}`, content: b64encode(JSON.stringify(sorted, null, 2) + "\n"), branch: S.cfg.branch };
+  if (shaOf("pokemmo_extra_moves.json")) body.sha = shaOf("pokemmo_extra_moves.json");
+  await gh(`contents/${DATA_DIR}pokemmo_extra_moves.json`, { method: "PUT", body });
+  changes.forEach(([name, m]) => { const mon = S.pokemonByName.get(name); if (mon && !mon.moves.map(norm).includes(m)) mon.moves.push(m); });   // in memory too
+  return changes;
+}
+
 async function publish() {
   if (S.busy || !pendingCount()) return;
   const added = S.rows.filter((r) => r._state === "new").length;
@@ -610,6 +690,9 @@ async function publish() {
 
   S.busy = true; $("btn-publish").disabled = true; setMsg("global-msg", "Publishing…", "info");
   try {
+    const additions = collectLearnsetAdditions();
+    let learned = [];
+    if (Object.keys(additions).length) learned = await updateLearnsets(additions);   // first: a failure here leaves the sets untouched
     const message = `sets: ${[added && `+${added} added`, edited && `${edited} edited`, removed && `${removed} removed`].filter(Boolean).join(", ")}`;
     const res = await gh(`contents/${SETS_PATH}`, {
       method: "PUT",
@@ -624,7 +707,8 @@ async function publish() {
       catch (e) { extra = " The sets were published but the inbox could not be cleaned (" + explain(e) + "). Press Refresh in the Suggestions tab: they will show as duplicates and can be deleted."; }
       renderInbox();
     }
-    setMsg("global-msg", "Published! The calculator shows the changes in about 1–2 minutes (GitHub Pages rebuilds the site)." + extra, extra ? "info" : "ok");
+    if (learned.length) extra = ` Learnable moves updated: ${learned.map(([n, m]) => `${fmt(n)} + ${fmt(m)}`).join(", ")}.` + extra;
+    setMsg("global-msg", "Published! The calculator shows the changes in about 1–2 minutes (GitHub Pages rebuilds the site)." + extra, extra.includes("could not be cleaned") ? "info" : "ok");
     render();
   } catch (err) {
     setMsg("global-msg", explain(err), "err");
@@ -697,7 +781,10 @@ async function loadInbox() {
     subs.sort((a, b) => String(b.record.received || "").localeCompare(String(a.record.received || "")));
     S.inbox.subs = subs; S.inbox.loaded = true;
   } catch (err) {
-    S.inbox.error = "Could not read the inbox repository: " + explain(err);
+    const why = err.status === 404 ? "GitHub says “not found”. Almost always the token does not include this repository: on GitHub open Settings → Developer settings → your token → Repository access and add the inbox repository (Contents: Read and write). Also check the owner/name."
+      : err.status === 401 || err.status === 403 ? "GitHub refused the token for this repository (Contents: Read and write is needed on it)."
+      : explain(err);
+    S.inbox.error = `Could not open the inbox repository ${S.cfg.inbox}: ${why}`;
   }
 }
 
@@ -730,6 +817,7 @@ function buildSetRow(sub, s) {
   const selAb = mk("select");
   const inItem = mk("input", { value: fmt(s.f.item) }); inItem.setAttribute("list", "dl-items"); inItem.autocomplete = "off";
   const inMoves = s.f.moves.map((m) => { const i = mk("input", { value: fmt(m) }); i.setAttribute("list", "dl-allmoves"); i.autocomplete = "off"; return i; });
+  const moveWraps = [];
   const info = mk("div", { className: "pinfo" });
   const btnAdd = mk("button", { textContent: "Add", className: "good" });
   const btnDel = mk("button", { textContent: "Delete", className: "danger" });
@@ -759,7 +847,9 @@ function buildSetRow(sub, s) {
     if (dup) line(dup.blocking ? "e" : "w", (dup.blocking ? "⛔ " : "⚠ ") + dup.text);
     if (s.ocrDuplicate && !dup) line("n", `The automatic check flagged it as a duplicate of ${s.ocrDuplicate}, but it no longer matches after your edits.`);
     s.warnings.forEach((w) => line("w", "⚠ " + w));
-    learnsetNotes(f).forEach((n) => line("n", "ℹ " + n + " (allowed: the picture is the source of truth)"));
+    const off = offLearnset(f);
+    moveWraps.forEach((w, i) => { const hit = off.find((x) => x.i === i); setMoveWarn(w, hit ? learnTip(hit.move, hit.mon) : ""); });
+    off.forEach((x) => line("w", `⚠ ${fmt(x.move)} is not in the learnable moves of ${fmt(x.mon)} (hover the ⚠ for why). If it matches the picture, Add it: Publish will add it to that list.`));
     box.classList.toggle("dup", !!(dup && dup.blocking));
     btnAdd.disabled = !!err || !!(dup && dup.blocking) || S.busy;
   }
@@ -771,7 +861,7 @@ function buildSetRow(sub, s) {
 
   const grid = mk("div", { className: "pgrid" });
   grid.append(field("Pokémon", inPoke, "span2"), field("Level", inLevel), field("Ability", selAb, "span2"), field("Item", inItem));
-  inMoves.forEach((i, n) => grid.appendChild(field(`Move ${n + 1}`, i, "span2")));
+  inMoves.forEach((i, n) => { const d = field(`Move ${n + 1}`, i, "span2 mvwrap"); moveWraps.push(d); grid.appendChild(d); });
   btnAdd.onclick = () => acceptPending(sub, s, readBack, msg);
   btnDel.onclick = () => rejectPending(sub, s, btnDel, msg);
   const actions = mk("div", { className: "pactions" }); actions.append(btnAdd, btnDel, msg);
@@ -865,7 +955,9 @@ function renderInbox() {
   const n = pendingSetCount();
   $("inbox-badge").textContent = n; $("inbox-badge").classList.toggle("hidden", !n);
   $("inbox-count").textContent = S.inbox.loaded ? `(${n} set${n === 1 ? "" : "s"} in ${S.inbox.subs.length} picture${S.inbox.subs.length === 1 ? "" : "s"})` : "";
-  if (S.inbox.error) setMsg("inbox-msg", S.inbox.error, "err");
+  $("inbox-badge").classList.toggle("badge-err", !!S.inbox.error);
+  if (S.inbox.error) { $("inbox-badge").textContent = "!"; $("inbox-badge").classList.remove("hidden"); setMsg("inbox-msg", S.inbox.error, "err"); }
+  $("inbox-status").textContent = S.inbox.loaded ? `Connected to ${S.cfg.inbox}: ${S.inbox.subs.length} picture${S.inbox.subs.length === 1 ? "" : "s"} found in its pending/ folder. Checked at ${new Date().toLocaleTimeString()}.` : "";
   if (S.inbox.loaded && !S.inbox.subs.length) { list.appendChild(Object.assign(document.createElement("p"), { className: "small", textContent: "Nothing waiting. New player screenshots appear here a minute or two after they are sent." })); return; }
   S.inbox.subs.forEach((sub) => {
     const card = document.createElement("div"); card.className = "sub";
@@ -886,7 +978,7 @@ function renderInbox() {
     const right = document.createElement("div");
     (sub.record.warnings || []).forEach((w) => right.appendChild(Object.assign(document.createElement("p"), { className: "small", style: "color:var(--warn)", textContent: "⚠ " + w })));
     if (sub.record.status === "failed") right.appendChild(Object.assign(document.createElement("p"), { className: "msg err", textContent: "The automatic reading failed (" + (sub.record.error || "unknown error") + "). Read the picture by eye and use the Sets tab, then delete the picture." }));
-    if (!sub.sets.length && sub.record.status !== "failed") right.appendChild(Object.assign(document.createElement("p"), { className: "small", textContent: "No sets could be read from this picture." }));
+    if (!sub.sets.length && sub.record.status !== "failed") right.appendChild(Object.assign(document.createElement("p"), { className: "msg err", textContent: `No sets could be read from this picture (${sub.record.image_size ? sub.record.image_size.join("×") + " px, " : ""}${sub.record.headers_found ?? "?"} of 6 Pokémon headers found). Is it the Team Preview screen, full size and not cropped or covered? You can still add the sets by hand in the Sets tab, then delete the picture.` }));
     sub.sets.filter((s) => s.state === "pending").forEach((s) => right.appendChild(buildSetRow(sub, s)));
     body.append(left, right); card.append(head, body); list.appendChild(card);
   });
@@ -909,7 +1001,10 @@ $("search").addEventListener("input", render);
 $("f-pokemon").addEventListener("change", () => {
   fillPokemonDependent("");
   ["f-m1", "f-m2", "f-m3", "f-m4"].forEach((id) => { $(id).value = ""; });
+  refreshFormMoveWarnings();
 });
+["f-pokemon", "f-m1", "f-m2", "f-m3", "f-m4"].forEach((id) => $(id).addEventListener("input", refreshFormMoveWarnings));
+["f-m1", "f-m2", "f-m3", "f-m4"].forEach((id) => $(id).addEventListener("change", refreshFormMoveWarnings));
 window.addEventListener("beforeunload", (e) => { if (S.rows.length && pendingCount()) { e.preventDefault(); e.returnValue = ""; } });
 
 // prefill from storage (token only when the user asked to remember it)

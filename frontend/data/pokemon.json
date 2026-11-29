@@ -28510,7 +28510,8 @@
             "breaking-swipe",
             "lash-out",
             "tera-blast",
-            "hard-press"
+            "hard-press",
+            "pursuit"
         ],
         "stats": {
             "hp": 100,

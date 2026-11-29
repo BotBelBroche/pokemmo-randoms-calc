@@ -387,7 +387,7 @@ def read_team(image_path, data):
     img = Image.open(image_path)
     img = ImageOps.exif_transpose(img).convert("RGB")
     anchors = find_anchors(img, pytesseract, Image, ImageOps)
-    out = {"format": None, "pokemon": [], "warnings": []}
+    out = {"format": None, "pokemon": [], "warnings": [], "image_size": [img.width, img.height], "headers_found": len(anchors)}
     if not anchors:
         out["warnings"].append("No 'Lv.' headers were found: this does not look like a Team Preview screenshot.")
         return out
@@ -428,7 +428,9 @@ def process_inbox(inbox, pending, data_dir, sets_path):
     pending.mkdir(parents=True, exist_ok=True)
     published = {identity(s): s for s in load_published(sets_path)}
     done = []
-    for img in sorted(p for p in inbox.iterdir() if p.suffix.lower() in IMAGE_EXT):
+    pictures = sorted(p for p in inbox.iterdir() if p.suffix.lower() in IMAGE_EXT)
+    print(f"{len(pictures)} picture(s) in {inbox.name}/, {sum(1 for p in pictures if (pending / (p.stem + '.json')).exists())} already read.")
+    for img in pictures:
         target = pending / f"{img.stem}.json"
         if target.exists():
             continue
@@ -436,7 +438,8 @@ def process_inbox(inbox, pending, data_dir, sets_path):
                   "sha256": hashlib.sha256(img.read_bytes()).hexdigest(), "status": "ocr_done", "sets": []}
         try:
             result = read_team(img, data)
-            record.update({"format": result["format"], "layout": result.get("layout"), "warnings": result["warnings"]})
+            record.update({"format": result["format"], "layout": result.get("layout"), "warnings": result["warnings"],
+                           "image_size": result.get("image_size"), "headers_found": result.get("headers_found")})
             seen = {}
             others = {}
             for other in pending.glob("*.json"):
@@ -463,7 +466,10 @@ def process_inbox(inbox, pending, data_dir, sets_path):
             record.update({"status": "failed", "error": f"{type(err).__name__}: {err}"})
         target.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         done.append(target.name)
-        print(f"processed {img.name}: {record['status']}, {len(record['sets'])} set(s)")
+        extra = f" ({record.get('headers_found')} of 6 headers, image {record.get('image_size')})" if record["status"] != "failed" else f" ({record.get('error')})"
+        print(f"processed {img.name}: {record['status']}, {len(record['sets'])} set(s){extra}")
+    if not done:
+        print("Nothing new to read.")
     return done
 
 

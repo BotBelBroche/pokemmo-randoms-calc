@@ -49,5 +49,22 @@
       "water-spout",
       "bullet-seed"
     ]
+  },
+  {
+    "id": 4,
+    "name": "",
+    "pokemon": "magmortar",
+    "item": "focus-sash",
+    "ability": "flame-body",
+    "level": 74,
+    "ivs": 31,
+    "evs": 85,
+    "nature": "Hardy",
+    "moves": [
+      "earthquake",
+      "hidden-power-grass",
+      "fire-blast",
+      "thunderbolt"
+    ]
   }
 ]

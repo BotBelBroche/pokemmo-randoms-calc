@@ -107,6 +107,21 @@ def download(kind, total, delay):
     return result
 
 
+HIDDEN_POWER_TYPES = ["bug", "dark", "dragon", "electric", "fighting", "fire", "flying", "ghost",
+                      "grass", "ground", "ice", "poison", "psychic", "rock", "steel", "water"]
+
+
+def add_typed_hidden_power(rows):
+    """PokéMMO shows Hidden Power with its type ("Hidden Power Grass"). PokéAPI only has the type-less move,
+    so the 16 typed versions are added here (power 60, special) and the calculator uses their type for damage."""
+    have = {row["name"] for row in rows}
+    for index, kind in enumerate(HIDDEN_POWER_TYPES):
+        name = f"hidden-power-{kind}"
+        if name not in have:
+            rows.append({"id": 90000 + index, "name": name, "power": 60, "accuracy": 100, "pp": 15, "priority": 0,
+                         "type": kind, "damage_class": "special", "target": "selected-pokemon"})
+
+
 def apply_extra_moves(rows):
     """PokéMMO has moves the official games do not (e.g. Tyranitar + Pursuit as an egg move).
     They live in pokemmo_extra_moves.json (written by the admin app) and are re-added after every download."""
@@ -134,6 +149,8 @@ def save(kind, rows):
 
     if kind == "pokemon":
         apply_extra_moves(rows)
+    if kind == "moves":
+        add_typed_hidden_power(rows)
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     target = DATA_DIR / filename

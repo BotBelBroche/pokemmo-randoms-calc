@@ -95,6 +95,14 @@ code{background:#111;padding:1px 5px;border-radius:3px}
 .mvwarn::after{content:attr(data-tip);display:none;position:absolute;right:-6px;bottom:calc(100% + 10px);width:290px;max-width:80vw;padding:10px 12px;background:#000;color:#fff;border:1px solid var(--warn);border-radius:6px;font-size:12px;font-weight:400;line-height:1.45;white-space:normal;text-align:left;z-index:40;box-shadow:0 6px 20px #000a}
 .mvwarn:hover::after,.mvwarn:focus::after{display:block}
 .badge-err{background:#3a1f1f;color:var(--bad)}
+.modal-back{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal{background:var(--panel);border:1px solid var(--warn);border-radius:8px;max-width:560px;width:100%;padding:18px 20px;box-shadow:0 10px 40px #000}
+.modal h3{margin:0 0 8px}.modal p{margin:6px 0;font-size:13px;line-height:1.5}
+.modal ul{margin:6px 0 10px;padding-left:20px;font-size:13px}
+.modal .opt{border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin:10px 0;background:var(--panel2)}
+.modal .opt b{display:block;margin-bottom:2px}
+.modal .opt .small{display:block;margin-top:6px}
+.modal .row-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 </style>
 </head>
 <body>
@@ -177,7 +185,7 @@ code{background:#111;padding:1px 5px;border-radius:3px}
           <div class="mvwrap"><input id="f-m3" list="dl-moves" placeholder="Move 3" autocomplete="off"></div>
           <div class="mvwrap"><input id="f-m4" list="dl-moves" placeholder="Move 4" autocomplete="off"></div>
         </div>
-        <p class="help">Only Pokémon, abilities, items and moves that exist in the calculator data are accepted (a move outside the Pokémon's learnable-moves list gets a ⚠: hover it to read why. It is allowed, and Publish adds it to that list). Randoms use a fixed spread (IV 31 / EV 85 / neutral), so nothing else to fill.</p>
+        <p class="help">Only Pokémon, abilities, items and moves that exist in the calculator data are accepted (a move outside the Pokémon's learnable-moves list gets a ⚠: hover it to read why. It is allowed: when you press Add you choose whether to update the move pool too). Randoms use a fixed spread (IV 31 / EV 85 / neutral), so nothing else to fill.</p>
         <div class="actions">
           <button id="btn-save" class="primary">Add set</button>
           <button id="btn-cancel-edit" class="hidden">Cancel edit</button>
@@ -287,6 +295,10 @@ async function loadGameData() {
     gh(`contents/${DATA_DIR}moves.json${ref}`, { raw: true }),
     gh(`contents/${DATA_DIR}items.json${ref}`, { raw: true })
   ]);
+  const HP_TYPES = ["bug", "dark", "dragon", "electric", "fighting", "fire", "flying", "ghost", "grass", "ground", "ice", "poison", "psychic", "rock", "steel", "water"];
+  pokemon.forEach((p) => {          // every Hidden Power learner can use the 16 typed versions (in memory only)
+    if (Array.isArray(p.moves) && p.moves.includes("hidden-power")) HP_TYPES.forEach((t) => { if (!p.moves.includes(`hidden-power-${t}`)) p.moves.push(`hidden-power-${t}`); });
+  });
   S.pokemon = pokemon.slice().sort((a, b) => a.name.localeCompare(b.name));
   S.pokemonByName = new Map(S.pokemon.map((p) => [norm(p.name), p]));
   S.moves = new Set(moves.map((m) => norm(m.name)));
@@ -398,7 +410,7 @@ function validate(f) {
 }
 
 function learnTip(move, monName) {
-  return `${fmt(move)} is not in ${fmt(monName)}'s list of learnable moves in the calculator data. That list comes from the official games, but PokéMMO gives some Pokémon moves the official games do not (for example, Tyranitar learns Pursuit as an egg move in PokéMMO). If this matches what the game shows (for example the player's screenshot), add the set anyway: when you press Publish, ${fmt(move)} is added to ${fmt(monName)}'s learnable moves.`;
+  return `${fmt(move)} is not in ${fmt(monName)}'s list of learnable moves in the calculator data. That list comes from the official games, but PokéMMO gives some Pokémon moves the official games do not (for example, Tyranitar learns Pursuit as an egg move in PokéMMO). If this matches what the game shows (for example the player's screenshot), you can add the set anyway: when you press Add you choose whether to also update ${fmt(monName)}'s move pool or only add the set.`;
 }
 
 // puts / removes the ⚠ (with its hover explanation) inside a move field wrapper
@@ -437,7 +449,7 @@ function learnsetNotes(f) {
 const identity = (s) => [norm(s.pokemon), norm(s.item), norm(s.ability), Number(s.level) || 0, [...(s.moves || [])].map(norm).sort().join(",")].join("|");
 
 /* ============ actions ============ */
-function saveSet() {
+async function saveSet() {
   const f = readForm();
   const error = validate(f);
   if (error) return setMsg("form-msg", error, "err");
@@ -447,18 +459,24 @@ function saveSet() {
     const description = clash.name ? ` (“${clash.name}”)` : "";
     return setMsg("form-msg", `Duplicate blocked: this Pokémon already has an identical set${description} (same item, ability, level and four moves). Open its folder to review it.`, "err");
   }
+  const off = offLearnset(f);
+  let updatePool;                                          // undefined = nothing to ask
+  if (off.length) {
+    const choice = await askLearnsetChoice(off);
+    if (!choice) return setMsg("form-msg", "Nothing was added.", "info");
+    updatePool = choice === "pool";
+  }
   S.openFolders.add(f.pokemon);
 
   if (S.editingId != null) {
     const row = S.rows.find((r) => r.id === S.editingId);
-    Object.assign(row, { name: f.name, pokemon: f.pokemon, item: f.item, ability: f.ability, level: f.level, moves: f.moves });
+    Object.assign(row, { name: f.name, pokemon: f.pokemon, item: f.item, ability: f.ability, level: f.level, moves: f.moves, _updatePool: updatePool });
     row._state = S.original.has(row.id) && S.original.get(row.id) === snapshot(row) ? "orig" : (S.original.has(row.id) ? "edited" : "new");
     setMsg("global-msg", `Updated ${fmt(f.pokemon)}. Press “Publish” to send it to the calculator.`, "info");
   } else {
     const id = Math.max(0, ...S.rows.map((r) => r.id || 0)) + 1;
-    S.rows.push({ id, name: f.name, pokemon: f.pokemon, item: f.item, ability: f.ability, level: f.level, ivs: 31, evs: 85, nature: "Hardy", moves: f.moves, _state: "new" });
-    const notes = learnsetNotes(f);
-    setMsg("global-msg", `Added ${fmt(f.pokemon)}. Press “Publish” to send it to the calculator.${notes.length ? " Note: " + notes.join("; ") + ". Publish will add them to the learnable moves." : ""}`, "info");
+    S.rows.push({ id, name: f.name, pokemon: f.pokemon, item: f.item, ability: f.ability, level: f.level, ivs: 31, evs: 85, nature: "Hardy", moves: f.moves, _state: "new", _updatePool: updatePool });
+    setMsg("global-msg", `Added ${fmt(f.pokemon)}. Press “Publish” to send it to the calculator.` + poolNote(off, updatePool), "info");
   }
   resetForm(); render();
 }
@@ -636,11 +654,40 @@ function cleanRow(r) {
   return { id: r.id, name: r.name || "", pokemon: r.pokemon, item: r.item, ability: r.ability, level: r.level, ivs: r.ivs || 31, evs: r.evs || 85, nature: r.nature || "Hardy", moves: r.moves };
 }
 
+function poolNote(off, updatePool) {
+  if (!off.length) return "";
+  const names = off.map((x) => `${fmt(x.move)}`).join(", ");
+  return updatePool
+    ? ` Publish will also add ${names} to the move pool.`
+    : ` The move pool is NOT updated: the calculator will hide this set until ${names} is in the pool.`;
+}
+
+// Asks what to do with moves that are not in the Pokémon's move pool: 'pool' | 'set' | null (cancel)
+function askLearnsetChoice(off) {
+  return new Promise((resolve) => {
+    const modal = $("learn-modal"), list = $("learn-list");
+    list.textContent = "";
+    off.forEach((x) => { const li = document.createElement("li"); li.textContent = `${fmt(x.move)} is not in ${fmt(x.mon)}'s move pool.`; list.appendChild(li); });
+    modal.classList.remove("hidden");
+    const finish = (value) => {
+      modal.classList.add("hidden");
+      document.removeEventListener("keydown", onKey);
+      resolve(value);
+    };
+    const onKey = (e) => { if (e.key === "Escape") finish(null); };
+    document.addEventListener("keydown", onKey);
+    $("learn-pool").onclick = () => finish("pool");
+    $("learn-set").onclick = () => finish("set");
+    $("learn-cancel").onclick = () => finish(null);
+    $("learn-pool").focus();
+  });
+}
+
 // Moves that PokéMMO has but the official-games data lacks: add them to pokemon.json (the file the
 // calculator reads) and remember them in pokemmo_extra_moves.json (so a data refresh never loses them).
 function collectLearnsetAdditions() {
   const add = {};
-  S.rows.filter((r) => r._state === "new" || r._state === "edited").forEach((r) => {
+  S.rows.filter((r) => (r._state === "new" || r._state === "edited") && r._updatePool === true).forEach((r) => {
     offLearnset({ pokemon: r.pokemon, moves: r.moves }).forEach((x) => { (add[norm(x.mon)] = add[norm(x.mon)] || new Set()).add(x.move); });
   });
   return add;
@@ -690,6 +737,7 @@ async function publish() {
 
   S.busy = true; $("btn-publish").disabled = true; setMsg("global-msg", "Publishing…", "info");
   try {
+    const hiddenSets = S.rows.filter((r) => (r._state === "new" || r._state === "edited") && r._updatePool === false).map((r) => fmt(r.pokemon));
     const additions = collectLearnsetAdditions();
     let learned = [];
     if (Object.keys(additions).length) learned = await updateLearnsets(additions);   // first: a failure here leaves the sets untouched
@@ -707,8 +755,9 @@ async function publish() {
       catch (e) { extra = " The sets were published but the inbox could not be cleaned (" + explain(e) + "). Press Refresh in the Suggestions tab: they will show as duplicates and can be deleted."; }
       renderInbox();
     }
-    if (learned.length) extra = ` Learnable moves updated: ${learned.map(([n, m]) => `${fmt(n)} + ${fmt(m)}`).join(", ")}.` + extra;
-    setMsg("global-msg", "Published! The calculator shows the changes in about 1–2 minutes (GitHub Pages rebuilds the site)." + extra, extra.includes("could not be cleaned") ? "info" : "ok");
+    if (learned.length) extra = ` Move pool updated: ${learned.map(([n, m]) => `${fmt(n)} + ${fmt(m)}`).join(", ")}.` + extra;
+    if (hiddenSets.length) extra += ` Published WITHOUT updating the move pool: ${hiddenSets.join(", ")}. The calculator hides ${hiddenSets.length > 1 ? "these sets" : "this set"} until the move is in the pool.`;
+    setMsg("global-msg", "Published! The calculator shows the changes in about 1–2 minutes (GitHub Pages rebuilds the site)." + extra, (extra.includes("could not be cleaned") || extra.includes("WITHOUT")) ? "info" : "ok");
     render();
   } catch (err) {
     setMsg("global-msg", explain(err), "err");
@@ -855,7 +904,7 @@ function buildSetRow(sub, s) {
     s.warnings.forEach((w) => line("w", "⚠ " + w));
     const off = offLearnset(f);
     moveWraps.forEach((w, i) => { const hit = off.find((x) => x.i === i); setMoveWarn(w, hit ? learnTip(hit.move, hit.mon) : ""); });
-    off.forEach((x) => line("w", `⚠ ${fmt(x.move)} is not in the learnable moves of ${fmt(x.mon)} (hover the ⚠ for why). If it matches the picture, Add it: Publish will add it to that list.`));
+    off.forEach((x) => line("w", `⚠ ${fmt(x.move)} is not in the learnable moves of ${fmt(x.mon)} (hover the ⚠ for why). If it matches the picture, press Add: you will be asked whether to update the move pool.`));
     box.classList.toggle("dup", !!(dup && dup.blocking));
     btnAdd.disabled = !!err || !!(dup && dup.blocking) || S.busy;
   }
@@ -876,17 +925,26 @@ function buildSetRow(sub, s) {
   return box;
 }
 
-function acceptPending(sub, s, readBack, msgEl) {
+async function acceptPending(sub, s, readBack, msgEl) {
   const f = readBack();
   const error = validate(f);
   if (error) { msgEl.textContent = error; return; }
   const dup = dupInfo(f, uidOf(sub, s));
   if (dup && dup.blocking) { msgEl.textContent = dup.text; return; }
+  const off = offLearnset(f);
+  let updatePool;
+  if (off.length) {
+    const choice = await askLearnsetChoice(off);
+    if (!choice) { msgEl.textContent = "Nothing was added."; return; }
+    updatePool = choice === "pool";
+  }
+  if (S.accepted.has(uidOf(sub, s))) return;                 // double click while the question was open
+  const dup2 = dupInfo(f, uidOf(sub, s));
+  if (dup2 && dup2.blocking) { msgEl.textContent = dup2.text; return; }
   const id = Math.max(0, ...S.rows.map((r) => r.id || 0)) + 1;
-  S.rows.push({ id, name: "", pokemon: f.pokemon, item: f.item, ability: f.ability, level: f.level, ivs: 31, evs: 85, nature: "Hardy", moves: f.moves, _state: "new", _from: uidOf(sub, s) });
+  S.rows.push({ id, name: "", pokemon: f.pokemon, item: f.item, ability: f.ability, level: f.level, ivs: 31, evs: 85, nature: "Hardy", moves: f.moves, _state: "new", _from: uidOf(sub, s), _updatePool: updatePool });
   S.accepted.add(uidOf(sub, s)); s.state = "accepted"; S.openFolders.add(f.pokemon);
-  const notes = learnsetNotes(f);
-  setMsg("global-msg", `Added ${fmt(f.pokemon)} from a player screenshot. Press “Publish” to send it to the calculator.${notes.length ? " Note: " + notes.join("; ") + "." : ""}`, "info");
+  setMsg("global-msg", `Added ${fmt(f.pokemon)} from a player screenshot. Press “Publish” to send it to the calculator.` + poolNote(off, updatePool), "info");
   render(); renderInbox();
 }
 
@@ -1021,5 +1079,23 @@ try {
   if (saved && saved.token) { $("cfg-token").value = saved.token; $("cfg-remember").checked = !!localStorage.getItem(STORE_KEY); }
 } catch (e) { /* ignore */ }
 </script>
+<div class="modal-back hidden" id="learn-modal" role="dialog" aria-modal="true" aria-labelledby="learn-title">
+  <div class="modal">
+    <h3 id="learn-title">⚠ Move not in the move pool</h3>
+    <ul id="learn-list"></ul>
+    <p>PokéMMO allows some moves that the official games do not (for example, Tyranitar learns Pursuit as an egg move). If this set matches what the game shows, you can add the move to the Pokémon's move pool.</p>
+    <div class="opt">
+      <b>Add set and update the move pool</b>
+      <span class="small">When you press Publish, the move is added to the Pokémon's move pool (<code>pokemon.json</code>) and the set works in the calculator.</span>
+      <div class="row-btns"><button class="good" id="learn-pool">Add set and update move pool</button></div>
+    </div>
+    <div class="opt">
+      <b>Add set only</b>
+      <span class="small" style="color:var(--warn)">The move pool stays as it is. The calculator hides every set whose moves are not in the move pool, so this set will NOT appear in the calculator until the move is added to the pool.</span>
+      <div class="row-btns"><button id="learn-set">Add set only</button></div>
+    </div>
+    <div class="row-btns"><button id="learn-cancel">Cancel</button></div>
+  </div>
+</div>
 </body>
 </html>

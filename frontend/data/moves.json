@@ -10107,5 +10107,181 @@
         "type": "poison",
         "damage_class": "special",
         "target": "selected-pokemon"
+    },
+    {
+        "id": 90000,
+        "name": "hidden-power-bug",
+        "power": 60,
+        "accuracy": 100,
+        "pp": 15,
+        "priority": 0,
+        "type": "bug",
+        "damage_class": "special",
+        "target": "selected-pokemon"
+    },
+    {
+        "id": 90001,
+        "name": "hidden-power-dark",
+        "power": 60,
+        "accuracy": 100,
+        "pp": 15,
+        "priority": 0,
+        "type": "dark",
+        "damage_class": "special",
+        "target": "selected-pokemon"
+    },
+    {
+        "id": 90002,
+        "name": "hidden-power-dragon",
+        "power": 60,
+        "accuracy": 100,
+        "pp": 15,
+        "priority": 0,
+        "type": "dragon",
+        "damage_class": "special",
+        "target": "selected-pokemon"
+    },
+    {
+        "id": 90003,
+        "name": "hidden-power-electric",
+        "power": 60,
+        "accuracy": 100,
+        "pp": 15,
+        "priority": 0,
+        "type": "electric",
+        "damage_class": "special",
+        "target": "selected-pokemon"
+    },
+    {
+        "id": 90004,
+        "name": "hidden-power-fighting",
+        "power": 60,
+        "accuracy": 100,
+        "pp": 15,
+        "priority": 0,
+        "type": "fighting",
+        "damage_class": "special",
+        "target": "selected-pokemon"
+    },
+    {
+        "id": 90005,
+        "name": "hidden-power-fire",
+        "power": 60,
+        "accuracy": 100,
+        "pp": 15,
+        "priority": 0,
+        "type": "fire",
+        "damage_class": "special",
+        "target": "selected-pokemon"
+    },
+    {
+        "id": 90006,
+        "name": "hidden-power-flying",
+        "power": 60,
+        "accuracy": 100,
+        "pp": 15,
+        "priority": 0,
+        "type": "flying",
+        "damage_class": "special",
+        "target": "selected-pokemon"
+    },
+    {
+        "id": 90007,
+        "name": "hidden-power-ghost",
+        "power": 60,
+        "accuracy": 100,
+        "pp": 15,
+        "priority": 0,
+        "type": "ghost",
+        "damage_class": "special",
+        "target": "selected-pokemon"
+    },
+    {
+        "id": 90008,
+        "name": "hidden-power-grass",
+        "power": 60,
+        "accuracy": 100,
+        "pp": 15,
+        "priority": 0,
+        "type": "grass",
+        "damage_class": "special",
+        "target": "selected-pokemon"
+    },
+    {
+        "id": 90009,
+        "name": "hidden-power-ground",
+        "power": 60,
+        "accuracy": 100,
+        "pp": 15,
+        "priority": 0,
+        "type": "ground",
+        "damage_class": "special",
+        "target": "selected-pokemon"
+    },
+    {
+        "id": 90010,
+        "name": "hidden-power-ice",
+        "power": 60,
+        "accuracy": 100,
+        "pp": 15,
+        "priority": 0,
+        "type": "ice",
+        "damage_class": "special",
+        "target": "selected-pokemon"
+    },
+    {
+        "id": 90011,
+        "name": "hidden-power-poison",
+        "power": 60,
+        "accuracy": 100,
+        "pp": 15,
+        "priority": 0,
+        "type": "poison",
+        "damage_class": "special",
+        "target": "selected-pokemon"
+    },
+    {
+        "id": 90012,
+        "name": "hidden-power-psychic",
+        "power": 60,
+        "accuracy": 100,
+        "pp": 15,
+        "priority": 0,
+        "type": "psychic",
+        "damage_class": "special",
+        "target": "selected-pokemon"
+    },
+    {
+        "id": 90013,
+        "name": "hidden-power-rock",
+        "power": 60,
+        "accuracy": 100,
+        "pp": 15,
+        "priority": 0,
+        "type": "rock",
+        "damage_class": "special",
+        "target": "selected-pokemon"
+    },
+    {
+        "id": 90014,
+        "name": "hidden-power-steel",
+        "power": 60,
+        "accuracy": 100,
+        "pp": 15,
+        "priority": 0,
+        "type": "steel",
+        "damage_class": "special",
+        "target": "selected-pokemon"
+    },
+    {
+        "id": 90015,
+        "name": "hidden-power-water",
+        "power": 60,
+        "accuracy": 100,
+        "pp": 15,
+        "priority": 0,
+        "type": "water",
+        "damage_class": "special",
+        "target": "selected-pokemon"
     }
 ]

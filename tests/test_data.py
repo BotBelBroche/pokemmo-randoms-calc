@@ -61,5 +61,37 @@ class GameData(unittest.TestCase):
         self.assertGreater(len(load("items.json")), 100)
 
 
+class TestPokemmoExtraMoves(unittest.TestCase):
+    """PokéMMO-only moves (not in the official games) live in pokemmo_extra_moves.json and must be in pokemon.json."""
+
+    def test_extra_moves_are_consistent(self):
+        path = DATA / "pokemmo_extra_moves.json"
+        if not path.exists():
+            self.skipTest("no extra moves file")
+        extra = json.loads(path.read_text(encoding="utf-8"))
+        mons = {p["name"]: p for p in load("pokemon.json")}
+        moves = {m["name"] for m in load("moves.json")}
+        for name, listed in extra.items():
+            self.assertIn(name, mons, f"{name}: unknown Pokémon")
+            for move in listed:
+                self.assertIn(move, moves, f"{name}: unknown move {move}")
+                self.assertIn(move, mons[name]["moves"], f"{name}: {move} is recorded as PokéMMO-only but missing from pokemon.json")
+
+
+class TestTypedHiddenPower(unittest.TestCase):
+    """PokéMMO shows Hidden Power with its type, so the 16 typed versions must exist with the right type."""
+
+    def test_all_sixteen_types_exist(self):
+        moves = {m["name"]: m for m in load("moves.json")}
+        types = ["bug", "dark", "dragon", "electric", "fighting", "fire", "flying", "ghost",
+                 "grass", "ground", "ice", "poison", "psychic", "rock", "steel", "water"]
+        for kind in types:
+            move = moves.get(f"hidden-power-{kind}")
+            self.assertIsNotNone(move, f"hidden-power-{kind} is missing from moves.json")
+            self.assertEqual(move["type"], kind)
+            self.assertEqual(move["power"], 60)
+            self.assertEqual(move["damage_class"], "special")
+
+
 if __name__ == "__main__":
     unittest.main()

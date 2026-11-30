@@ -71,6 +71,46 @@ class TeamPreviewOCR(unittest.TestCase):
             self.assertIn("already on the calculator", rotom["duplicate_of"])   # same set, move order differs
             self.assertTrue(all(s["duplicate_of"] is None for s in record["sets"][1:]))
 
+    def _picture_with_hidden_power(self, badge_box):
+        """The 2D sample with Raichu's last move replaced by 'Hidden Power' drawn next to a real badge."""
+        from PIL import Image, ImageDraw, ImageFont
+        base = Image.open(ROOT / "tests" / "fixtures" / "team_preview_2d_row.jpg").convert("RGB")
+        im, d = base.copy(), ImageDraw.Draw(base.copy())
+        d = ImageDraw.Draw(im)
+        d.rectangle((262, 566, 405, 589), fill=base.getpixel((330, 596)))
+        im.paste(base.crop(badge_box), (267, 570))
+        try:
+            font = ImageFont.load_default(size=13)
+        except TypeError:
+            self.skipTest("this Pillow cannot draw sized text")
+        d.text((321, 571), "Hidden Power", fill=(255, 255, 255), font=font)
+        return im
+
+    def test_hidden_power_type_is_read_from_the_badge(self):
+        # (badge taken from a move of a known type in the picture) -> expected typed move
+        cases = {"grass": (87, 519, 137, 536), "fighting": (87, 568, 137, 586), "water": (769, 517, 819, 535), "dark": (87, 494, 137, 511)}
+        with tempfile.TemporaryDirectory() as tmp:
+            for kind, box in cases.items():
+                with self.subTest(type=kind):
+                    path = Path(tmp) / f"hp_{kind}.png"
+                    self._picture_with_hidden_power(box).save(path)
+                    raichu = next(p for p in self.ocr.read_team(path, self.data)["pokemon"] if p["pokemon"] == "raichu")
+                    self.assertEqual(raichu["moves"][3], f"hidden-power-{kind}")
+                    self.assertEqual(raichu["problems"], [])
+
+    def test_hidden_power_with_unknown_badge_is_flagged_not_guessed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "hp.png"
+            self._picture_with_hidden_power((87, 519, 137, 536)).save(path)
+            original = self.ocr.load_palette
+            self.ocr.load_palette = lambda: {}                 # nothing known yet
+            try:
+                raichu = next(p for p in self.ocr.read_team(path, self.data)["pokemon"] if p["pokemon"] == "raichu")
+            finally:
+                self.ocr.load_palette = original
+            self.assertEqual(raichu["moves"][3], "hidden-power")
+            self.assertTrue(any("Hidden Power" in w for w in raichu["warnings"]))
+
     def test_non_screenshot_is_reported_not_crashing(self):
         from PIL import Image
         with tempfile.TemporaryDirectory() as tmp:

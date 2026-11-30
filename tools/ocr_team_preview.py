@@ -95,6 +95,9 @@ def load_data(data_dir):
     items = json.loads((data_dir / "items.json").read_text(encoding="utf-8"))
     item_names = [i if isinstance(i, str) else i.get("name") for i in items]
     mons = {p["name"]: p for p in pokemon}
+    for p in pokemon:                      # a Hidden Power learner can use any of the typed versions (in memory)
+        if "hidden-power" in p["moves"]:
+            p["moves"] = p["moves"] + [f"hidden-power-{t}" for t in HIDDEN_POWER_TYPES if f"hidden-power-{t}" not in p["moves"]]
     all_abilities = sorted({a for p in pokemon for a in p.get("abilities", [])})
     return {
         "mons": mons,
@@ -102,6 +105,7 @@ def load_data(data_dir):
         "ability_pool": Pool(all_abilities),
         "move_pool": Pool([m["name"] for m in moves]),
         "item_pool": Pool([i for i in item_names if i]),
+        "moves_raw": moves,
         "move_set": {m["name"] for m in moves},
         "item_set": {i for i in item_names if i},
     }
@@ -372,46 +376,223 @@ def interpret(header, lines, data, anchor_level=None):
     return result
 
 
-def _crop_text(img, box, text_h, pytesseract, Image, ImageOps, invert=True):
+def _crop_big(img, box, text_h):
+    """Column crop magnified in proportion to its text height (RGB)."""
+    _, Image, _ = _ocr_modules()
     k = min(6.0, max(1.5, 38.0 / max(text_h, 4)))
     crop = img.crop(box)
-    crop = crop.resize((max(1, int(crop.width * k)), max(1, int(crop.height * k))), Image.LANCZOS).convert("L")
-    crop = ImageOps.autocontrast(crop)
-    if invert:
-        crop = ImageOps.invert(crop)
-    return pytesseract.image_to_string(crop, config="--psm 6")
+    return crop.resize((max(1, int(crop.width * k)), max(1, int(crop.height * k))), Image.LANCZOS)
 
 
-def read_team(image_path, data):
+def _for_ocr(big, invert=True):
+    _, _, ImageOps = _ocr_modules()
+    gray = ImageOps.autocontrast(big.convert("L"))
+    return ImageOps.invert(gray) if invert else gray
+
+
+def _crop_text(img, box, text_h, pytesseract, Image, ImageOps, invert=True):
+    return pytesseract.image_to_string(_for_ocr(_crop_big(img, box, text_h), invert), config="--psm 6")
+
+
+# --------------------------------------------------------------------------- move type badges
+# Next to every move the game draws a coloured badge with the move's type. For almost every move the
+# type is known from the data, but Hidden Power has a different type for each Pokémon ("Hidden Power
+# Grass"), and the type is ONLY visible in that badge. The badge colour identifies it reliably.
+BADGE_TYPES = ["normal", "fire", "water", "electric", "grass", "ice", "fighting", "poison", "ground", "flying",
+               "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel"]
+HIDDEN_POWER_TYPES = [t for t in BADGE_TYPES if t not in ("normal",)]
+PALETTE_FILE = Path(__file__).with_name("badge_palette.json")
+
+
+def load_palette():
+    try:
+        return json.loads(PALETTE_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def badge_color(rgb_image):
+    """Dominant badge colour: ignore the dark panel and the dark outline, take the most common colour bin."""
+    raw = rgb_image.convert("RGB").tobytes()
+    counts, sums = {}, {}
+    for r, g, b in zip(raw[0::3], raw[1::3], raw[2::3]):
+        if max(r, g, b) < 95:
+            continue
+        key = (r // 24, g // 24, b // 24)
+        counts[key] = counts.get(key, 0) + 1
+        a = sums.setdefault(key, [0, 0, 0, 0])
+        a[0] += r; a[1] += g; a[2] += b; a[3] += 1
+    if not counts:
+        return None
+    top = max(counts, key=counts.get)
+    tot = [0, 0, 0, 0]
+    for key, a in sums.items():
+        if all(abs(key[i] - top[i]) <= 1 for i in range(3)):
+            for i in range(4):
+                tot[i] += a[i]
+    return (tot[0] / tot[3], tot[1] / tot[3], tot[2] / tot[3])
+
+
+def classify_badge_color(color, palette):
+    """-> (type, confident) from the nearest known badge colour; (None, False) when nothing is close."""
+    if not color or not palette:
+        return None, False
+    from math import dist
+    per_type = sorted((min(dist(color, c) for c in samples), t) for t, samples in palette.items() if samples)
+    if not per_type or per_type[0][0] > 45:
+        return None, False
+    d1, best = per_type[0]
+    d2 = per_type[1][0] if len(per_type) > 1 else 999
+    return best, (d1 <= 30 and d1 < 0.75 * d2)
+
+
+def classify_badge_text(badge, pytesseract):
+    """Fallback for types that are not in the palette yet: read the small word written in the badge."""
+    _, Image, ImageOps = _ocr_modules()
+    big = badge.convert("L").resize((badge.width * 2, badge.height * 2), Image.LANCZOS)
+    best = (0.0, None)
+    for invert in (False, True):
+        g = ImageOps.autocontrast(big)
+        g = ImageOps.expand(ImageOps.invert(g) if invert else g, border=12, fill=0 if invert else 255)
+        txt = pytesseract.image_to_string(g, config="--psm 7 -c tessedit_char_whitelist=abcdefghijklmnopqrstuvwxyz")
+        t = "".join(c for c in txt.lower() if c.isalpha())
+        if t:
+            score, kind = max((SequenceMatcher(None, t, x).ratio(), x) for x in BADGE_TYPES)
+            best = max(best, (score, kind))
+    return (best[1], best[0]) if best[0] >= 0.8 else (None, best[0])
+
+
+def _text_lines(big, pytesseract):
+    """OCR lines of a column WITH positions: [{text, l, t, r, b, words:[(text, l, t, w, h)]}]."""
+    d = pytesseract.image_to_data(_for_ocr(big), config="--psm 6", output_type=pytesseract.Output.DICT)
+    groups = {}
+    for i, t in enumerate(d["text"]):
+        if t.strip():
+            groups.setdefault((d["block_num"][i], d["par_num"][i], d["line_num"][i]), []).append(i)
+    lines = []
+    for idx in groups.values():
+        lines.append({"text": " ".join(d["text"][i] for i in idx),
+                      "l": min(d["left"][i] for i in idx), "t": min(d["top"][i] for i in idx),
+                      "r": max(d["left"][i] + d["width"][i] for i in idx), "b": max(d["top"][i] + d["height"][i] for i in idx),
+                      "words": [(d["text"][i], d["left"][i], d["top"][i], d["width"][i], d["height"][i]) for i in idx]})
+    return sorted(lines, key=lambda l: l["t"])
+
+
+def find_badge(big, lines, move_name):
+    """Badge image (RGB) drawn to the left of the line that holds `move_name`, or None."""
+    first = move_name.split("-")[0]
+    for line in lines:
+        if SequenceMatcher(None, norm_name(line["text"]).replace(" ", ""), norm_name(move_name).replace(" ", "")).ratio() < 0.6 \
+                and not any(SequenceMatcher(None, first, re.split(r"[^a-z]", w[0].lower())[0] or "").ratio() >= 0.8 for w in line["words"]):
+            continue
+        anchor = next((w for w in line["words"] if SequenceMatcher(None, first, (re.split(r"[^a-z]", w[0].lower())[0] or "")).ratio() >= 0.8), None)
+        if not anchor:
+            continue
+        lh = line["b"] - line["t"]
+        x1 = anchor[1] - int(0.2 * lh)
+        x0 = x1 - int(4.8 * lh)
+        if x1 - x0 < 10:
+            continue
+        return big.crop((max(0, x0), max(0, line["t"] - int(0.1 * lh)), x1, line["b"] + int(0.1 * lh)))
+    return None
+
+
+def resolve_hidden_power(parsed, big, data, palette, pytesseract):
+    """Turns the type-less 'hidden-power' read from the text into 'hidden-power-<type>' using its badge."""
+    if "hidden-power" not in parsed["moves"]:
+        return
+    slot = parsed["moves"].index("hidden-power")
+    badge = find_badge(big, _text_lines(big, pytesseract), "hidden-power")
+    kind, confident, how = None, False, ""
+    if badge is not None:
+        kind, confident = classify_badge_color(badge_color(badge), palette)
+        how = "colour"
+        if kind is None:
+            kind, score = classify_badge_text(badge, pytesseract)
+            confident, how = False, "text"
+    if kind in HIDDEN_POWER_TYPES and f"hidden-power-{kind}" in data["move_set"]:
+        parsed["moves"][slot] = f"hidden-power-{kind}"
+        if not confident:
+            parsed["warnings"].append(f"Hidden Power type read as {kind} from the badge {how}; please check it against the picture.")
+            parsed["confidence"] = min(parsed["confidence"], 0.7)
+    else:
+        parsed["warnings"].append("Hidden Power was found but its type could not be read from the badge: choose the type by hand "
+                                  "(e.g. “Hidden Power Grass”).")
+        parsed["confidence"] = min(parsed["confidence"], 0.5)
+
+
+def _columns(image_path, data):
+    """Shared by reading and learning: yields (column box info, parsed Pokémon, magnified RGB column)."""
     pytesseract, Image, ImageOps = _ocr_modules()
-    img = Image.open(image_path)
-    img = ImageOps.exif_transpose(img).convert("RGB")
+    img = ImageOps.exif_transpose(Image.open(image_path)).convert("RGB")
     anchors = find_anchors(img, pytesseract, Image, ImageOps)
-    out = {"format": None, "pokemon": [], "warnings": [], "image_size": [img.width, img.height], "headers_found": len(anchors)}
+    info = {"image_size": [img.width, img.height], "headers_found": len(anchors), "rows": [], "warnings": [], "items": []}
     if not anchors:
-        out["warnings"].append("No 'Lv.' headers were found: this does not look like a Team Preview screenshot.")
-        return out
+        info["warnings"].append("No 'Lv.' headers were found: this does not look like a Team Preview screenshot.")
+        return info
     if len(anchors) < 6:
-        out["warnings"].append(f"Only {len(anchors)} of 6 Pokémon headers were detected; the picture may be too small or blurry.")
+        info["warnings"].append(f"Only {len(anchors)} of 6 Pokémon headers were detected; the picture may be too small or blurry.")
     boxes, rows = column_boxes(anchors, img.width, img.height)
+    info["rows"] = rows
     for b in boxes:
-        header, lines, _ = read_crop(_crop_text(img, b["box"], b["anchor"]["h"], pytesseract, Image, ImageOps), data)
+        big = _crop_big(img, b["box"], b["anchor"]["h"])
+        header, lines, _ = read_crop(pytesseract.image_to_string(_for_ocr(big), config="--psm 6"), data)
         parsed = interpret(header, lines, data, b["anchor"]["level"]) if header else None
         if not parsed:   # second chance with normal (not inverted) contrast
-            header, lines, _ = read_crop(_crop_text(img, b["box"], b["anchor"]["h"], pytesseract, Image, ImageOps, invert=False), data)
+            header, lines, _ = read_crop(pytesseract.image_to_string(_for_ocr(big, invert=False), config="--psm 6"), data)
             parsed = interpret(header, lines, data, b["anchor"]["level"]) if header else None
         if parsed:
             parsed["_pos"] = (b["row"], b["box"][0])
-            out["pokemon"].append(parsed)
         else:
-            out["warnings"].append("A column was found but its Pokémon could not be identified.")
+            info["warnings"].append("A column was found but its Pokémon could not be identified.")
+        info["items"].append((b, parsed, big))
+    return info
+
+
+def read_team(image_path, data):
+    pytesseract, _, _ = _ocr_modules()
+    info = _columns(image_path, data)
+    out = {"format": None, "pokemon": [], "warnings": info["warnings"], "image_size": info["image_size"], "headers_found": info["headers_found"]}
+    palette = load_palette()
+    for b, parsed, big in info["items"]:
+        if parsed:
+            resolve_hidden_power(parsed, big, data, palette, pytesseract)
+            out["pokemon"].append(parsed)
     out["pokemon"].sort(key=lambda p: p.pop("_pos"))
     labelled = sum(1 for p in out["pokemon"] if any(re.match(r"(?i)\s*abil", l) for l in p["raw"]["lines"][:2]))
     out["format"] = "2d-row-with-ability-label" if labelled >= max(1, len(out["pokemon"]) // 2) else "3d-grid-no-label"
-    out["layout"] = f"{len(rows)} row(s): " + " + ".join(str(len(r)) for r in rows)
+    out["layout"] = f"{len(info['rows'])} row(s): " + " + ".join(str(len(r)) for r in info["rows"])
     for p in out["pokemon"]:
         p["problems"], p["notes"] = problems_for(p, data)
     return out
+
+
+def learn_palette(image_path, data, palette_path=PALETTE_FILE):
+    """Teach the colour palette from a real screenshot: every move whose type is known gives one badge sample.
+    Run it with pictures that show types the palette lacks (fire, flying, bug, dragon, steel...)."""
+    pytesseract, _, _ = _ocr_modules()
+    move_type = {m["name"]: m["type"] for m in data["moves_raw"]}
+    palette = load_palette()
+    added = {}
+    info = _columns(image_path, data)
+    for b, parsed, big in info["items"]:
+        if not parsed:
+            continue
+        lines = _text_lines(big, pytesseract)
+        for name in parsed["moves"]:
+            kind = move_type.get(name)
+            if not kind or name.startswith("hidden-power") or name in ("return", "frustration"):
+                continue
+            badge = find_badge(big, lines, name)
+            color = badge_color(badge) if badge is not None else None
+            if not color or max(color) - min(color) < 20:      # grey/white = the crop missed the badge
+                continue
+            from math import dist
+            samples = palette.setdefault(kind, [])
+            if all(dist(color, c) > 6 for c in samples) and len(samples) < 12:
+                samples.append([round(x) for x in color]); added[kind] = added.get(kind, 0) + 1
+    Path(palette_path).write_text(json.dumps(dict(sorted(palette.items())), indent=1) + "\n", encoding="utf-8")
+    return added, sorted(set(BADGE_TYPES) - {t for t, v in palette.items() if v})
 
 
 # --------------------------------------------------------------------------- inbox processing (GitHub Actions)
@@ -477,6 +658,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("read"); r.add_argument("image"); r.add_argument("--data", default=str(Path(__file__).resolve().parents[1] / "frontend" / "data"))
+    l = sub.add_parser("learn", help="learn move-type badge colours from a real screenshot")
+    l.add_argument("image"); l.add_argument("--data", default=str(Path(__file__).resolve().parents[1] / "frontend" / "data"))
     p = sub.add_parser("process")
     p.add_argument("--inbox", default="inbox"); p.add_argument("--pending", default="pending")
     p.add_argument("--data", required=True); p.add_argument("--sets", required=True)
@@ -486,6 +669,10 @@ def main(argv=None):
         for pk in res["pokemon"]:
             pk.pop("raw", None)
         print(json.dumps(res, indent=2, ensure_ascii=False))
+    elif a.cmd == "learn":
+        added, missing = learn_palette(a.image, load_data(a.data))
+        print("samples added:", added or "none (all already known)")
+        print("types still without a colour:", ", ".join(missing) or "none")
     else:
         process_inbox(a.inbox, a.pending, a.data, a.sets)
 

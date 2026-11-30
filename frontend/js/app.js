@@ -75,11 +75,18 @@ const MULTI_HIT_MOVES = new Set([
     "bullet-seed", "icicle-spear", "rock-blast", "tail-slap", "pin-missile"
 ]);
 
+const HIDDEN_POWER_TYPES = [
+    "bug", "dark", "dragon", "electric", "fighting", "fire", "flying", "ghost",
+    "grass", "ground", "ice", "poison", "psychic", "rock", "steel", "water"
+];
+
 const FIXED_POWER_MOVES = {
     "return": 102,
     "frustration": 102,
     "hidden-power": 60
 };
+
+HIDDEN_POWER_TYPES.forEach((type) => { FIXED_POWER_MOVES[`hidden-power-${type}`] = 60; });
 
 const STAGE_MULTIPLIERS = {
     "-6": 2 / 8,
@@ -307,12 +314,30 @@ async function fetchJsonWithRetry(endpoint, options = {}) {
 }
 
 
+// PokéMMO shows Hidden Power with its type ("Hidden Power Grass"). Every Pokémon that learns Hidden Power
+// can use any of the 16 typed versions, so they are added to its move list here (in memory only).
+function addTypedHiddenPowerToLearnsets() {
+    if (!allPokemonData.length || !movesByName.has("hidden-power-grass")) return;
+
+    allPokemonData.forEach((pokemon) => {
+        if (!Array.isArray(pokemon.moves) || !pokemon.moves.includes("hidden-power")) return;
+
+        HIDDEN_POWER_TYPES.forEach((type) => {
+            const name = `hidden-power-${type}`;
+            if (!pokemon.moves.includes(name)) pokemon.moves.push(name);
+        });
+    });
+}
+
+
 async function loadPokemonList() {
     allPokemonData = await fetchJsonWithRetry("pokemon", {
         required: true,
         retries: 5,
         delayMs: 700
     });
+
+    addTypedHiddenPowerToLearnsets();
 }
 
 
@@ -324,6 +349,8 @@ async function loadMovesData() {
     });
 
     movesByName = new Map(allMovesData.map(move => [move.name, move]));
+
+    addTypedHiddenPowerToLearnsets();
 }
 
 

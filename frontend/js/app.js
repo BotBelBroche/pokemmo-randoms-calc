@@ -1626,9 +1626,60 @@ function getCalculatorStateFieldIds() {
     ];
 }
 
-// The calculator no longer remembers anything between visits: reloading the page always starts clean.
-// (Kept as a no-op because updateBattleCalc() still calls it.)
-function saveCalculatorState() {}
+function saveCalculatorState() {
+    const state = {};
+
+    getCalculatorStateFieldIds().forEach((id) => {
+        state[id] = getCalculatorFieldValue(id);
+    });
+
+    try {
+        localStorage.setItem(
+            getCalculatorStateStorageKey(),
+            JSON.stringify(state)
+        );
+    }
+    catch (error) {
+        console.warn("Could not save calculator state.", error);
+    }
+}
+
+function loadCalculatorState() {
+    try {
+        const rawState = localStorage.getItem(getCalculatorStateStorageKey());
+
+        if (!rawState) return false;
+
+        const state = JSON.parse(rawState);
+
+        if (!state || typeof state !== "object") {
+            return false;
+        }
+
+        getCalculatorStateFieldIds().forEach((id) => {
+            setCalculatorFieldValue(id, state[id]);
+        });
+
+        updateToxicCounterVisibility();
+
+        ["left", "right"].forEach((side) => {
+            updatePokemonPanel(side, {
+                preserveAbility: true,
+                preserveMoves: true
+            });
+
+            syncSelectedSetInfoFromCurrentFields(side);
+        });
+
+        updateBattleCalc();
+
+        return true;
+    }
+    catch (error) {
+        console.warn("Could not load calculator state.", error);
+        return false;
+    }
+}
 
 
 function clearSavedCalculatorState() {
@@ -1714,7 +1765,15 @@ function swapCalculatorSides() {
     updateBattleCalc();
 }
 
-function resetCalculatorToDefaults() {
+function clearAllCalculator() {
+    const shouldClear = window.confirm(
+        "Clear all calculator data? This will reset both Pokémon and the field."
+    );
+
+    if (!shouldClear) {
+        return;
+    }
+
     clearPokemonSide("left", { update: false });
     clearPokemonSide("right", { update: false });
     clearBattleField({ update: false });
@@ -1727,18 +1786,6 @@ function resetCalculatorToDefaults() {
     }
 
     updateToxicCounterVisibility();
-}
-
-function clearAllCalculator() {
-    const shouldClear = window.confirm(
-        "Clear all calculator data? This will reset both Pokémon and the field."
-    );
-
-    if (!shouldClear) {
-        return;
-    }
-
-    resetCalculatorToDefaults();
     updateBattleCalc();
 }
 
@@ -4129,9 +4176,7 @@ async function initializeApp() {
         initializeMainCalculatorInputDropdowns();
         updateToxicCounterVisibility();
 
-        // Every visit and every reload starts from an empty calculator.
-        resetCalculatorToDefaults();
-        const restoredState = false;
+        const restoredState = loadCalculatorState();
 
         const speedInfo = document.getElementById("speed-info");
 
@@ -4159,10 +4204,6 @@ async function initializeApp() {
     }
 }
 
-
-window.addEventListener("pageshow", (event) => {
-    if (event.persisted) window.location.reload();
-});
 
 document.addEventListener("click", (event) => {
     if (!event.target.closest(".set-search-wrapper")) {
